@@ -775,6 +775,12 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
     <div class="man-step"><div class="man-sn">1</div><div class="man-sb">點該日 → 在要固定的班別選好醫師 → 該列最右點 🔓 使其變 🔒 → 「✔ 確認」。</div></div>
     <div class="man-step"><div class="man-sn">2</div><div class="man-sb">月曆該班別會顯示小鎖圖示與金色左邊條；要解鎖再點該日、點 🔒 使其變回 🔓 →「✔ 確認」。</div></div>
     <div class="man-note"><strong>💡 說明</strong> 鎖定「空缺」也有效——那一格會一路保持空著，自動排班不會補人（適合刻意留空的班）。鎖住任一格時，該日的<strong>切割點</strong>也不會被自動最佳化改動（切割點會改變班別的起訖時間）。鎖定的班別仍會被其他人的休息規則納入計算（不會排出隔天白班、12 小時休息不足等違規），也不會被 135 小時補班或時數再平衡搶走。整日鎖定優先，鎖整日時個別鎖不需另外設定。清空本月時會一併解除。</div>
+    <h4>🕘 固定時段＋加班空格（例：過年加一線、第二位大夜）</h4>
+    <p>某天要比平常多一位醫師、或班別時間跟平常不一樣（例：過年第二位大夜 20-08、多一線 10-22），在「當日排班」視窗設定好，<strong>自動排班會照這些時段補人</strong>。</p>
+    <div class="man-step"><div class="man-sn">1</div><div class="man-sb">改時間：在班別的時間欄填新時間（例：小夜填 20-08），勾視窗上方的「固定時段」。沒勾的話，自動排班重排時會把自訂時間清掉。</div></div>
+    <div class="man-step"><div class="man-sn">2</div><div class="man-sb">多一位醫師：按「＋ 新增醫師」，類型選「中天」、填時間（例：10-22）、<strong>醫師留空</strong>。月曆會出現虛線框的「空」，算在空缺裡。</div></div>
+    <div class="man-step"><div class="man-sn">3</div><div class="man-sb">按「⚡ 自動排班」：主要班別和這些加班空格一起補人（休息 12 小時、預假等規則照舊）。之後重排會重新挑人；在視窗裡手動選過醫師的加班就固定不動。</div></div>
+    <div class="man-note"><strong>💡 說明</strong> 勾了「固定時段」的日子，統計報表的人力檢查會以這天規劃的人數為標準（例：過年 10–22 點三位醫師不算超額）。楊天／ICU／病房沒選醫師不會被自動補人。</div>
   </div>
 
   <!-- 4 醫師設定 -->
@@ -1698,7 +1704,7 @@ function _applySplitToScheduled(scope){
 function _splitApplySkip(d){
   if((state.lockedDays&&state.lockedDays.has(d))||dayHasSlotLock(d)) return 'lock';
   const ds=state.schedule[d]||{};
-  if(ds.customTimes&&(ds.customTimes['早班']||ds.customTimes['小夜'])) return 'custom';
+  if(ds.keepTimes||(ds.customTimes&&(ds.customTimes['早班']||ds.customTimes['小夜']))) return 'custom';
   if((state.preRequests[d]||[]).some(pr=>{
     if(pr.type!=='WORK_CUSTOM'||!pr.custom) return false;
     const p=parseCustomShift(pr.custom); return !!(p&&p.split!==null);
@@ -2505,9 +2511,10 @@ function autoSchedule(){
   const y=state.year, m=state.month;
   const dates=monthDates(y,m);
   // 跑多次取品質最佳的一次（演算法含隨機性，多跑幾次挑最好）
-  const RUNS=10;
+  // 還有空缺（多半是過年這種人力很緊的日子）就多跑幾次，最多 30 次（2026-11-27）
+  const RUNS=10, MAX_RUNS=30;
   let best=null, bestEval=null;
-  for(let i=0;i<RUNS;i++){
+  for(let i=0;i<RUNS||(i<MAX_RUNS&&bestEval&&bestEval.empty>0);i++){
     const cand=_generateOnce(y,m,dates);
     const ev=evaluateSchedule(cand,dates);
     if(!bestEval||ev.score>bestEval.score){best=cand;bestEval=ev;}
@@ -2551,8 +2558,18 @@ function _generateOnce(y,m,dates){
           newSched[d].customTimes[sl]=existing.customTimes[sl];
         }
       }
-      // 保留手動加入的額外醫師/特殊項目(楊天/ICU)與當日備註，自動排班不清除
-      if(existing.extras&&existing.extras.length) newSched[d].extras=existing.extras.map(e=>({...e}));
+      // 固定時段（2026-11-27）：勾「固定時段」的日子，各班別的自訂時間原樣保留，自動排班照這些時間排人
+      // （例：過年第二位大夜用小夜格 20-08／20-04）。沒勾的日子照舊：自動排班重排時自訂時間會清掉。
+      if(existing.keepTimes){
+        newSched[d].keepTimes=true;
+        if(existing.customTimes) for(const sl of SLOTS) if(existing.customTimes[sl]){
+          newSched[d].customTimes=newSched[d].customTimes||{};
+          newSched[d].customTimes[sl]=existing.customTimes[sl];
+        }
+      }
+      // 保留手動加入的額外醫師/特殊項目(楊天/ICU)與當日備註，自動排班不清除；
+      // 上次自動排班補進加班空格的人(auto)要清掉重排，否則重跑一次就變成固定的人
+      if(existing.extras&&existing.extras.length) newSched[d].extras=existing.extras.map(_resetAutoExtra);
       if(existing.note) newSched[d].note=existing.note;
     }
   }
@@ -2635,6 +2652,9 @@ function _generateOnce(y,m,dates){
     }
   }
 
+  // 加班空格（沒選醫師的中天＝那段時間要有人上）：先排進去當固定點，後面的班別會避開它的休息時間
+  _fillOpenExtras(newSched,fullSched,dates);
+
   // 3-pass greedy fill
   for(let pass=0;pass<3;pass++){
     const ordDates=pass===0?[...dates]:shuffle([...dates]);
@@ -2713,7 +2733,8 @@ function _generateOnce(y,m,dates){
           if(_protectedSlotReason(fullSched,d,slot,occupant)) continue; // 預上班／報告人出席班／唯一醫務會議班不擠
           const sp=newSched[d].split||defaultSplitFor(d);
           const occupantH=calcDocHours(occupant,newSched);
-          if(occupantH-slotHours(slot,sp)<_minH(occupant)) continue; // occupant would fall below his own minimum
+          const _ctB=newSched[d].customTimes&&newSched[d].customTimes[slot];
+          if(occupantH-(_ctB?customTimeHours(_ctB):slotHours(slot,sp))<_minH(occupant)) continue; // occupant would fall below his own minimum
           newSched[d][slot]=null;
           const ok=canWork(doc.id,d,slot,fullSched)||canWorkRelaxed(doc.id,d,slot,fullSched)||canWorkForce(doc.id,d,slot,fullSched);
           if(ok){
@@ -2745,6 +2766,9 @@ function _generateOnce(y,m,dates){
     _fillEmpties(newSched,fullSched,dates);
   }
 
+  _fillOpenExtras(newSched,fullSched,dates); // 第一次沒人可補的加班空格，主要班別排好後再試一次
+  _repairEmpties(newSched,fullSched,dates);    // 還補不到的空格：換人修補（把某人前後天的一班讓給別人，空出他來補）
+
   // 時數再平衡：貪婪填完後把「最超標者」的班移給「最不足者」
   // （解決預假/休息鏈造成的容量窗錯位——貪婪當下看不到月底的失衡）
   _rebalanceHours(newSched,fullSched,dates);
@@ -2763,7 +2787,7 @@ function _generateOnce(y,m,dates){
       });
       // 有鎖定班別的日子也不動切割點——切割點會改變早班/小夜/大夜的起訖時間，
       // 使用者鎖住某一格是要保住「那個人那個時段」，時間跟著被改就失去意義。
-      if(!hasCustomPR&&!LK.has(d)&&!dayHasSlotLock(d)){
+      if(!hasCustomPR&&!LK.has(d)&&!dayHasSlotLock(d)&&!newSched[d].keepTimes){ // 固定時段的日子不改切割點
         newSched[d].split = bestSplitForPair(newSched[d]['早班'], newSched[d]['小夜'], d, newSched);
       }
     }
@@ -2775,7 +2799,7 @@ function _generateOnce(y,m,dates){
     const ds=newSched[d]||state.schedule[d]; if(!ds||!ds['大夜']) continue;
     const did=ds['大夜'];
     const d1=addDays(d,1); const ds1=newSched[d1]; if(!ds1||!ds1['小夜']) continue;
-    if(LK.has(d1)||dayHasSlotLock(d1)) continue; // 鎖定日／含鎖定班別的日子，切割點不改
+    if(LK.has(d1)||dayHasSlotLock(d1)||ds1.keepTimes) continue; // 鎖定日／含鎖定班別／固定時段的日子，切割點不改
     if(ds1['小夜']===did){
       const sp=ds1.split||defaultSplitFor(d1);
       if(sp<20) ds1.split=20; // force minimum 20 for 12h rest
@@ -2847,6 +2871,135 @@ function _generateOnce(y,m,dates){
 
   _minHrs=null; // 下限快取只在這一輪排班內有效
   return newSched;
+}
+
+// ===== 加班空格（2026-11-27）=====
+// 額外醫師列選「中天」但沒選醫師＝那段時間預設要有人上（例：過年初一～初四加一線 10-22）。
+// 月曆顯示成「空」、算進空缺數；自動排班會補人，補進去的標 auto，下次重排會清掉重補；
+// 在當日視窗手動選了醫師就不再是 auto（變成固定）。楊天／ICU／病房沒選人不補（那是別的地點）。
+function isOpenExtra(ex){ return !!ex&&!ex.docId&&!isSpecialKind(ex.kind)&&!!parseExtraRange(ex.timeRange); }
+function countOpenExtras(ds){ return ((ds&&ds.extras)||[]).filter(isOpenExtra).length; }
+function _resetAutoExtra(e){ const c={...e}; if(c.auto){ c.docId=''; delete c.auto; } return c; }
+// 這位醫師可不可以上 date 這天 r={s,e} 這段（與 canWork 同一套鐵律：預假、不排白班、12h 休息、連班上限）
+function canWorkExtra(docId,date,r,sched){
+  const doc=state.doctors.find(d=>d.id===docId);
+  if(!doc||doc.type==='part') return false;
+  const ds=sched[date]||{};
+  if(SLOTS.some(s=>ds[s]===docId)||getExtraForDoc(ds,docId)) return false;
+  const dayish=r.s<16, nightish=r.e>26;   // 16 點前上班算白天段；凌晨 2 點後才下班算大夜段
+  for(const pr of (state.preRequests[date]||[])){
+    if(pr.docId!==docId) continue;
+    if(['OFF','OFF_NO_BIG','OFF_NO_NIGHT'].includes(pr.type)) return false;
+    if(pr.type==='LIMIT_NO_DAY'&&dayish) return false;
+    if(pr.type==='LIMIT_ONLY_DAY'&&r.e>20) return false;
+    if(pr.type==='LIMIT_NO_BIG'&&nightish) return false;
+  }
+  for(const pr of (state.preRequests[addDays(date,1)]||[])){
+    if(pr.docId!==docId) continue;
+    if(pr.type==='OFF_NO_NIGHT'&&r.e>24) return false;
+    if(pr.type==='OFF_NO_BIG'&&nightish) return false;
+  }
+  if(doc.prefs.noDay&&dayish) return false;
+  const last=getLastAssigned(docId,date,sched);
+  if(last&&hoursBetween(last.endDate,last.endHour,date,r.s)<12) return false;
+  const endDate=r.e<=24?date:addDays(date,1), endH=r.e%24;
+  const nd=addDays(date,1), nds=sched[nd]||{};
+  for(const sl of SLOTS){
+    if(nds[sl]!==docId) continue;
+    if(hoursBetween(endDate,endH,nd,slotSpan(nds,sl,nd).s)<12) return false;
+  }
+  const nx=getNextExtra(docId,date,sched);
+  if(nx&&hoursBetween(endDate,endH,nx.date,nx.startHour)<12) return false;
+  let consec=0, cur=addDays(date,-1);
+  for(let i=0;i<20;i++){ const cs=sched[cur]||{}; if(SLOTS.some(s=>cs[s]===docId)){consec++;cur=addDays(cur,-1);} else break; }
+  if(consec>=(doc.prefs.maxConsec||6)) return false;
+  return true;
+}
+function _fillOpenExtras(newSched,fullSched,dates){
+  const LK=state.lockedDays||new Set();
+  for(const d of dates){
+    if(LK.has(d)) continue;
+    for(const ex of (newSched[d].extras||[])){
+      if(!isOpenExtra(ex)) continue;
+      const r=parseExtraRange(ex.timeRange);
+      const cands=state.doctors.filter(doc=>canWorkExtra(doc.id,d,r,fullSched));
+      if(!cands.length) continue;
+      const hol=isHoliday(d), evening=r.s>=16;
+      const scored=cands.map(doc=>{
+        const p=doc.prefs||{};
+        let sc=-calcDocHours(doc.id,newSched)*2;            // 時數少的人優先
+        if(hol) sc+=(p.hol||0)*25;                          // 假日偏好
+        const _yx=((newSched[addDays(d,-1)]||fullSched[addDays(d,-1)]||{}).extras||[]).find(e=>e.docId===doc.id&&e.timeRange===ex.timeRange);
+        if(_yx) sc+=40;                                      // 前一天同一段是他：連著上，白班人力才不會被休息規則卡住
+        sc+=(evening?(p['小夜']||0):(p['白班']||0))*15;      // 傍晚段看小夜偏好、白天段看白班偏好
+        sc+=Math.random()*RANDOM_JITTER;
+        return {id:doc.id,sc};
+      }).sort((a,b)=>b.sc-a.sc);
+      ex.docId=scored[0].id; ex.auto=true;
+    }
+  }
+}
+
+// ===== 換人修補（2026-11-27）=====
+// 補空格是照日期順序貪婪補，前一天的選擇可能把後一天能上的人都卡住（例：過年後半只剩 4 位能上白天，
+// 前一天 10-22／大夜排錯人，隔天白班就沒人）。這裡對每個還空著的格子（含加班空格）：
+// 找醫師 X，把他前後一天內的一班（或當天另一格）讓給醫師 Y，若 X 因此可以補這格、Y 也能接那班，就換。
+// 鐵律一樣：鎖定日/鎖定格、預上班／報告人出席班不動；手動指定的額外班次不動（只動自動補的 auto）。
+function _cellsOf(newSched,d){
+  const ds=newSched[d]; if(!ds) return [];
+  const out=SLOTS.map(sl=>({d,sl,ex:null,doc:ds[sl]}));
+  for(const ex of (ds.extras||[])) if(!isSpecialKind(ex.kind)&&parseExtraRange(ex.timeRange)&&(!ex.docId||ex.auto)) out.push({d,sl:null,ex,doc:ex.docId||null});
+  return out;
+}
+function _cellCan(docId,c,fullSched){
+  if(c.ex) return canWorkExtra(docId,c.d,parseExtraRange(c.ex.timeRange),fullSched);
+  return canWork(docId,c.d,c.sl,fullSched)||canWorkRelaxed(docId,c.d,c.sl,fullSched)||canWorkForce(docId,c.d,c.sl,fullSched);
+}
+function _cellSet(c,docId){
+  if(c.ex){ c.ex.docId=docId||''; if(docId) c.ex.auto=true; else delete c.ex.auto; }
+  else c.ds[c.sl]=docId||null;
+}
+function _repairEmpties(newSched,fullSched,dates){
+  const LK=state.lockedDays||new Set();
+  const inMonth=new Set(dates);
+  const full=state.doctors.filter(x=>x.type==='full');
+  for(let round=0;round<2;round++){
+    let fixed=0;
+    for(const d of dates){
+      if(LK.has(d)) continue;
+      for(const hole of _cellsOf(newSched,d)){
+        if(hole.doc) continue;
+        if(hole.sl&&isSlotLocked(d,hole.sl)) continue;
+        hole.ds=newSched[d];
+        let done=false;
+        for(const X of shuffle([...full])){
+          if(done) break;
+          // X 在前後一天（含當天）的班：試著讓出去
+          for(const dd of [addDays(d,-1),d,addDays(d,1)]){
+            if(done) break;
+            if(!inMonth.has(dd)||LK.has(dd)) continue;
+            for(const give of _cellsOf(newSched,dd)){
+              if(give.doc!==X.id) continue;
+              if(give.sl&&(isSlotLocked(dd,give.sl)||_protectedSlotReason(fullSched,dd,give.sl,X.id))) continue;
+              give.ds=newSched[dd];
+              _cellSet(give,null);
+              if(_cellCan(X.id,hole,fullSched)){
+                _cellSet(hole,X.id);
+                const Ys=full.filter(Y=>Y.id!==X.id&&_cellCan(Y.id,give,fullSched));
+                if(Ys.length){
+                  Ys.sort((a,b)=>calcDocHours(a.id,newSched)-calcDocHours(b.id,newSched)); // 時數少的人接
+                  _cellSet(give,Ys[0].id); done=true; fixed++; break;
+                }
+                _cellSet(hole,null);
+              }
+              _cellSet(give,X.id);
+            }
+          }
+        }
+      }
+    }
+    if(!fixed) break;
+  }
 }
 
 // 補填空格：先用寬鬆規則，再用強制規則（皆保有絕對禁止事項）
@@ -3000,7 +3153,7 @@ function evaluateSchedule(sched,dates){
   const full=state.doctors.filter(d=>d.type==='full');
   const y=parseInt(dates[0].slice(0,4)), m=parseInt(dates[0].slice(5,7))-1;
   let empty=0;
-  for(const d of dates){const ds=sched[d]||{};for(const sl of SLOTS)if(!ds[sl])empty++;}
+  for(const d of dates){const ds=sched[d]||{};for(const sl of SLOTS)if(!ds[sl])empty++;empty+=countOpenExtras(ds);}
   const perDoc={};
   for(const doc of full){
     const prev=getLastAssigned(doc.id,dates[0],state.schedule); // 跨月起點：上月最後的班與出勤日
@@ -3020,6 +3173,10 @@ function evaluateSchedule(sched,dates){
         rec.p+=ct?calcCustomPoints(ct,d):calcSlotPoints(sl,sp,d);
         if(isTurnover(rec.lastSlot,rec.lastWork,sl,d)) rec.turn++;
         rec.lastSlot=sl; rec.lastWork=d;
+      }
+      // 中天加班算時數／點值（楊天/ICU/病房不算，與 calcDocHours 一致）
+      for(const ex of (ds.extras||[])) if(ex.docId===doc.id&&!isSpecialKind(ex.kind)){
+        rec.h+=customTimeHours(ex.timeRange||''); rec.p+=calcCustomPoints(ex.timeRange||'',d);
       }
       // 額外班次不計連班天數(worked 不動)，但算出勤日 → 打斷長假
       if(!worked&&(ds.extras||[]).some(e=>e.docId===doc.id)) rec.lastWork=d;
@@ -3133,7 +3290,7 @@ function shuffle(arr){
 }
 function countEmpty(sched){
   let n=0;
-  for(const ds of Object.values(sched)){for(const sl of SLOTS)if(!ds[sl])n++;}
+  for(const ds of Object.values(sched)){for(const sl of SLOTS)if(!ds[sl])n++;n+=countOpenExtras(ds);}
   return n;
 }
 
@@ -3225,7 +3382,15 @@ function renderCalendar(){
     }
 
     for(const ex of (ds.extras||[])){
-      if(!ex.docId) continue;
+      if(!ex.docId){
+        if(!isOpenExtra(ex)) continue;
+        // 加班空格：那段時間要有人上，畫成虛線框的「空」
+        const exRow=document.createElement('div'); exRow.className='shift-row';
+        const exTime=_ctToTime(ex.timeRange)||ex.timeRange;
+        exRow.innerHTML=`<span class="shift-doc empty-slot" style="border-style:dashed;${_filterDocId?'opacity:0.12;':''}" onclick="openDayModal('${dateStr}')"><span class="doc-name">空</span><span class="doc-time">${exTime}</span></span>`;
+        cell.appendChild(exRow);
+        continue;
+      }
       const disp=extraDisplay(ex);
       if(!disp) continue;
       const exRow=document.createElement('div');
@@ -3451,7 +3616,10 @@ function renderMobileSchedule(){
       </div>`;
       // 加班／楊天／ICU：整列顯示（多位醫師可能同天都有，列狀較清楚）
       for(const ex of (ds.extras||[])){
-        if(!ex.docId) continue;
+        if(!ex.docId){
+          if(isOpenExtra(ex)) exHtml+=`<div class="ms-ex"><span class="k" style="background:#78909c">中天</span><span class="t">${ex.timeRange}</span><span class="n" style="color:#c62828">空缺</span></div>`;
+          continue;
+        }
         const disp=extraDisplay(ex); if(!disp) continue;
         const label=disp.kindName;
         exHtml+=`<div class="ms-ex"><span class="k" style="background:${disp.special?disp.kindColor:'#78909c'}">${label}</span><span class="t">${ex.timeRange||''}</span><span class="n" style="color:${disp.color}">${disp.name}</span></div>`;
@@ -3487,6 +3655,7 @@ function openDayModal(dateStr){
     customTimes:ds.customTimes?{...ds.customTimes}:{},
     extras:(ds.extras||[]).map(e=>({...e})),
     note:ds.note||'',
+    keepTimes:!!ds.keepTimes,
     locked:!!(state.lockedDays&&state.lockedDays.has(dateStr)),
     lockedSlots:new Set(SLOTS.filter(sl=>isSlotLocked(dateStr,sl)))
   };
@@ -3507,6 +3676,7 @@ function _renderDayDraft(){
   let html=`
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
     <button onclick="_draftToggleLock()" style="padding:5px 14px;border-radius:5px;border:none;cursor:pointer;font-size:12px;font-weight:700;color:#fff;background:${ds.locked?'#d4a017':'#8a9199'}">${ds.locked?'🔒 已鎖定（點擊解鎖）':'🔓 鎖定此日'}</button>
+    <label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer" title="勾選後自動排班保留這天各班別的自訂時間，照這些時間排人"><input type="checkbox" id="day-keeptimes" ${ds.keepTimes?'checked':''} onchange="_dayDraft.keepTimes=this.checked">固定時段</label>
   </div>
   <table class="day-slot-table">
   <thead><tr><th>時間 <span style="font-size:10px;color:#999">(HH-HH)</span></th><th>時數</th><th>點值</th><th>指派醫師</th><th title="鎖定單一班別：自動排班不會更動這一格">鎖定</th></tr></thead><tbody>`;
@@ -3606,7 +3776,7 @@ function _draftSlotTime(slot,val){
 }
 function _draftAddExtra(){ _dayDraft.extras.push({id:'ex_'+Date.now(),docId:'',timeRange:'',kind:''}); _renderDayDraft(); }
 function _draftRemoveExtra(id){ _dayDraft.extras=_dayDraft.extras.filter(e=>e.id!==id); _renderDayDraft(); }
-function _draftExtraDoc(id,docId){ const ex=_dayDraft.extras.find(e=>e.id===id); if(ex) ex.docId=docId; }
+function _draftExtraDoc(id,docId){ const ex=_dayDraft.extras.find(e=>e.id===id); if(ex){ ex.docId=docId; delete ex.auto; } } // 手動選過＝固定，不再被自動排班重排
 function _draftExtraKind(id,kind){ const ex=_dayDraft.extras.find(e=>e.id===id); if(ex) ex.kind=kind; _renderDayDraft(); }
 function _draftExtraTime(id,val){
   // 不重繪整個 modal
@@ -3640,6 +3810,7 @@ function confirmDayModal(){
     const ks=document.getElementById('ek-'+ex.id); if(ks) ex.kind=ks.value||'';
   });
   const noteEl=document.getElementById('day-note'); if(noteEl) _dayDraft.note=noteEl.value;
+  const ktEl=document.getElementById('day-keeptimes'); if(ktEl) _dayDraft.keepTimes=ktEl.checked;
   pushUndo(_dayDraftDate); // 快照鎖定被編輯日期所屬月份
   if(!state.schedule[_dayDraftDate]) state.schedule[_dayDraftDate]={};
   const ds=state.schedule[_dayDraftDate];
@@ -3651,6 +3822,8 @@ function confirmDayModal(){
   else delete ds.extras;
   if(_dayDraft.note&&_dayDraft.note.trim()) ds.note=_dayDraft.note.trim();
   else delete ds.note;
+  if(_dayDraft.keepTimes) ds.keepTimes=true;
+  else delete ds.keepTimes;
   if(!state.lockedDays) state.lockedDays=new Set();
   if(_dayDraft.locked) state.lockedDays.add(_dayDraftDate);
   else state.lockedDays.delete(_dayDraftDate);
@@ -3721,7 +3894,19 @@ function computeDayCoverage(dateStr){
     const p=parseCT(ex.timeRange); if(!p) continue;
     mark(p[0],p[1],ex.docId,isSpecialKind(ex.kind)?'other':'er');
   }
-  const STD=i=>i<18?2:1;   // index 18 = 02:00 起，標準降為 1 人
+  // 固定時段的日子（例：過年加一線、第二位大夜）：標準人數＝這天規劃的格子數，三位醫師不算超額
+  let planned=null;
+  if(ds.keepTimes){
+    planned=new Array(24).fill(0);
+    const addP=(s,e)=>{ for(let h=Math.max(8,s); h<Math.min(32,e); h++) planned[h-8]++; };
+    for(const slot of SLOTS){
+      const ct=ds.customTimes&&ds.customTimes[slot];
+      if(ct){ const p=parseCT(ct); if(p) addP(p[0],p[1]); }
+      else { const r=slotRange(slot,sp); addP(r.s,r.e); }
+    }
+    for(const ex of (ds.extras||[])){ if(isSpecialKind(ex.kind)) continue; const p=parseCT(ex.timeRange); if(p) addP(p[0],p[1]); }
+  }
+  const STD=i=>planned?planned[i]:(i<18?2:1);   // index 18 = 02:00 起，標準降為 1 人
   const hL=i=>String((i+8)%24).padStart(2,'0')+':00';
   const fmt=([a,b])=>(a===0&&b===24)?'整天':`${hL(a)}-${hL(b)}`; // 全天用「整天」，避免顯示成 08:00-08:00
   // 依「同一狀態」合併連續時段；label 用來判斷是否可併段
@@ -4987,6 +5172,7 @@ function renderStats(){
   for(const d of dates){
     const ds=state.schedule[d]; if(!ds) continue;
     for(const sl of SLOTS) if(!ds[sl]) empties++;
+    empties+=countOpenExtras(ds); // 加班空格（沒選醫師的中天）也算空缺
   }
   if(empties>0) hard.unshift(`尚有 ${empties} 個空缺未排`);
   // 違規(紅)在上、提醒(黃)在下，嚴重的先看到
@@ -5539,8 +5725,9 @@ function clearSchedule(){
     const sp=old.split||defaultSplitFor(d);
     const cleared={split:sp,主白:null,早班:null,小夜:null,大夜:null};
     // 保留額外醫師(加班/楊天/ICU)與當日備註，與自動排班一致（僅清主要四班別）
-    if(old.extras&&old.extras.length) cleared.extras=old.extras.map(e=>({...e}));
+    if(old.extras&&old.extras.length) cleared.extras=old.extras.map(_resetAutoExtra);
     if(old.note) cleared.note=old.note;
+    if(old.keepTimes){ cleared.keepTimes=true; if(old.customTimes) cleared.customTimes={...old.customTimes}; } // 固定時段保留
     state.schedule[d]=cleared;
     if(state.lockedDays) state.lockedDays.delete(d); // 清空同時解除當月日鎖
     clearSlotLocksForDay(d);                          // 個別班別鎖一併解除
