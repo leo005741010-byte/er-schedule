@@ -580,7 +580,7 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
             <th colspan="2" style="background:#1565c0">08:00–16:00</th>
             <th colspan="2" style="background:#00695c">16:00–02:00</th>
             <th colspan="2" style="background:#4527a0">02:00–08:00</th>
-            <th rowspan="2" style="background:#00838f">ICU點值</th>
+            <th rowspan="2" id="stats-icu-th" style="background:#00838f">ICU點值</th>
             <th rowspan="2" style="background:#6a1b9a">績效點值</th>
             <th rowspan="2">急診總時數</th>
             <th rowspan="2">總點值</th>
@@ -603,7 +603,7 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
     <div style="margin-top:8px;background:#f8fafc;border:1px solid #e3e8ef;border-radius:6px;padding:8px 12px;font-size:12px;color:#445">
       <strong style="color:#1a4a7a">點值說明（每小時）：</strong>
       08-16 平日 <b>1</b> ／ 假日 <b>1.2</b>　｜　16-02 平日 <b>1.2</b> ／ 假日 <b>1.4</b>　｜　02-08 平日 <b>1.6</b> ／ 假日 <b>1.8</b>
-      <div style="margin-top:4px;color:#00838f"><strong>ICU 加點：</strong>2026 年 10 月起，額外班次類型選「ICU」者每班固定 <b>2 點</b>，列在「ICU點值」欄；ICU 時數不計入「急診總時數」，但點值<b>已含</b>在「總點值」內（匯出的醫師時數 CSV 亦同）。</div>
+      <div id="stats-icu-note" style="margin-top:4px;color:#00838f"><strong>ICU 加點：</strong>2026 年 10、11 月，額外班次類型選「ICU」者每班固定 <b>2 點</b>，列在「ICU點值」欄；ICU 時數不計入「急診總時數」，但點值<b>已含</b>在「總點值」內（匯出的醫師時數 CSV 亦同）。</div>
       <div style="margin-top:4px;color:#6a1b9a"><strong>績效加點：</strong>按上方「🏆 績效點值」自訂當月績效項目與點值、勾選達成的專任醫師，小計列在「績效點值」欄；<b>每月各自獨立</b>，不計時數與班數，但點值<b>已含</b>在「總點值」內（匯出的醫師時數 CSV 亦同）。</div>
     </div>
     <div id="stats-perf" style="margin-top:10px;"></div>
@@ -831,14 +831,14 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
         <tr><td>08-16 平/假</td><td>08:00–16:00 時段的平日/假日時數</td></tr>
         <tr><td>16-02 平/假</td><td>16:00–02:00 時段的平日/假日時數</td></tr>
         <tr><td>02-08 平/假</td><td>02:00–08:00 時段的平日/假日時數</td></tr>
-        <tr><td>ICU點值</td><td><strong>2026 年 10 月起</strong>，額外班次類型選「ICU」者每班固定 2 點，本欄為當月 ICU 點數小計（9 月以前一律 0）</td></tr>
+        <tr><td>ICU點值</td><td><strong>只有 2026 年 10、11 月</strong>：額外班次類型選「ICU」者每班固定 2 點，本欄為當月 ICU 點數小計。<strong>12 月起沒有 ICU 班</strong>，不再加點，統計報表、匯出與醫師時數 CSV 都不再有這欄</td></tr>
         <tr><td>績效點值</td><td>按統計報表上方「🏆 績效點值」自訂的當月績效加點（人工輸入，<strong>每月各自獨立</strong>），不計時數與班數</td></tr>
         <tr><td>急診總時數</td><td>左邊六個時段總和（ICU／楊天／病房的時數不計入）</td></tr>
-        <tr><td>總點值</td><td>依時段與假日加權計算的點數，<strong>已含左欄 ICU 點值與績效點值</strong>。匯出的醫師時數 CSV 的「點值」欄同樣已含這兩項，另有「其中ICU點」「其中績效點」兩欄可對帳。</td></tr>
+        <tr><td>總點值</td><td>依時段與假日加權計算的點數，<strong>已含績效點值（2026 年 10、11 月另含 ICU 點值）</strong>。匯出的醫師時數 CSV 的「點值」欄同樣已含，另有「其中績效點」欄可對帳（10、11 月多一欄「其中ICU點」）。</td></tr>
         <tr><td>急診總班數</td><td>本月急診上班次數：四個主要班別＋「一般加班（中天）」；<strong>ICU／楊天／病房不計入</strong></td></tr>
         <tr><td>轉班次</td><td>大夜↔白班轉換次數（目標 ≤ 3 次）。<strong>中間隔了 5 天以上完全沒上班的長假就不計</strong>（例：大夜→放 5 天→白班，作息已調回來，不算轉班）</td></tr>
         <tr><td>最長連班</td><td>連續上班最多幾天</td></tr>
-        <tr><td>📊 當月合計</td><td>所有醫師時數與點值加總（含 ICU 點值合計）</td></tr>
+        <tr><td>📊 當月合計</td><td>所有醫師時數與點值加總（2026 年 10、11 月含 ICU 點值合計）</td></tr>
       </tbody>
     </table>
     <p>統計頁下方顯示違規事項（連班超標、時數不足、醫務會議無法出席等）。<strong>休息不足 10 小時</strong>才列違規（自動排班仍以 12 小時排）；同一天兩段班中間只休 2 小時內（例：楊天 12-19、休 1 小時、小夜 20-02）算同一段上班，不算違規。<strong>手動改班若把有預假的醫師排上去，也會列在紅色「違規事項」</strong>（存檔當下也會跳提示）。</p>
@@ -1479,11 +1479,18 @@ function isSpecialKind(v){ return v==='yangtian'||v==='icu'||v==='ward'; }
 // 僅特殊類型（楊天/ICU/病房）供統計用
 const SPECIAL_KINDS = EXTRA_KINDS.filter(k=>k.v);
 // ICU 班點值（2026-08-25 新增）：2026-10 起，額外班次類型選「ICU」者每班固定給 2 點。
+// 2026-12 起沒有 ICU 班（主任 2026-12-13）：ICU 點值只算 2026-10-01～2026-11-30，統計報表／匯出 12 月起不再有「ICU點值」欄。
+// ⚠ 醫師薪資 App 的 calcSchedPoints 照抄這段，改起訖日要同步改（急診\程式\醫師薪資\index.html）。
 // 時數仍不計入總時數（維持原設計），但點值「併入」統計報表的點值欄與醫師時數 CSV（薪資系統直接吃）。
 // 日期字串為 YYYY-MM-DD，字典序比較即等同時間先後。
-const ICU_POINT_START='2026-10-01', ICU_SHIFT_POINTS=2;
+const ICU_POINT_START='2026-10-01', ICU_POINT_END='2026-12-01', ICU_SHIFT_POINTS=2;
+// 該月是否在 ICU 加點期間（2026-10、11 月）：統計報表、匯出單檔 HTML、醫師時數 CSV 只有這兩個月放「ICU點值」欄。m 從 0 起算。
+function icuPointMonth(y,m){
+  const k=`${y}-${String(m+1).padStart(2,'0')}`;
+  return k>=ICU_POINT_START.slice(0,7)&&k<ICU_POINT_END.slice(0,7);
+}
 function icuPointsFor(ex,dateStr){
-  return (ex&&ex.kind==='icu'&&ex.docId&&dateStr>=ICU_POINT_START)?ICU_SHIFT_POINTS:0;
+  return (ex&&ex.kind==='icu'&&ex.docId&&dateStr>=ICU_POINT_START&&dateStr<ICU_POINT_END)?ICU_SHIFT_POINTS:0;
 }
 
 // ===== 績效點值（2026-09-12 新增）=====
@@ -4974,6 +4981,10 @@ function renderStats(){
     }
   }
   applyPerfPoints(st,_statsYear,_statsMonth); // 人工輸入的績效點值：併入總點值（不影響時數/班數）
+  // 「ICU點值」欄只在 2026-10、11 月顯示（12 月起沒有 ICU 班）；表頭與下方說明跟著藏
+  const showIcu=icuPointMonth(_statsYear,_statsMonth);
+  { const th=document.getElementById('stats-icu-th'); if(th) th.style.display=showIcu?'':'none';
+    const nt=document.getElementById('stats-icu-note'); if(nt) nt.style.display=showIcu?'':'none'; }
 
   const WD='background:#dbeafe', HD='background:#fef9c3';
   let totW816=0,totH816=0,totW1602=0,totH1602=0,totW028=0,totH028=0,totPts=0;
@@ -4988,7 +4999,7 @@ function renderStats(){
       <td style="${WD}">${s.w816||'-'}</td><td style="${HD}">${s.h816||'-'}</td>
       <td style="${WD}">${s.w1602||'-'}</td><td style="${HD}">${s.h1602||'-'}</td>
       <td style="${WD}">${s.w028||'-'}</td><td style="${HD}">${s.h028||'-'}</td>
-      <td style="color:#00838f">${s.icuPts||'-'}</td>
+      ${showIcu?`<td style="color:#00838f">${s.icuPts||'-'}</td>`:''}
       <td style="color:#6a1b9a">${s.perfPts?(Math.round(s.perfPts*10)/10):'-'}</td>
       <td><strong>${totalH}</strong></td>
       <td><strong>${s.pts.toFixed(1)}</strong></td>
@@ -5003,7 +5014,7 @@ function renderStats(){
     <td style="${WD}">${totW816||'-'}</td><td style="${HD}">${totH816||'-'}</td>
     <td style="${WD}">${totW1602||'-'}</td><td style="${HD}">${totH1602||'-'}</td>
     <td style="${WD}">${totW028||'-'}</td><td style="${HD}">${totH028||'-'}</td>
-    <td style="color:#00838f">${totIcuPts||'-'}</td>
+    ${showIcu?`<td style="color:#00838f">${totIcuPts||'-'}</td>`:''}
     <td style="color:#6a1b9a">${totPerfPts?(Math.round(totPerfPts*10)/10):'-'}</td>
     <td><strong>${totH}</strong></td>
     <td><strong>${totPts.toFixed(1)}</strong></td>
@@ -5223,11 +5234,11 @@ function renderSpecialTally(dates){
   if(!anyData){ el.innerHTML=''; return; }
   const blocks=SPECIAL_KINDS.filter(s=>tally[s.v].cnt>0).map(s=>{
     const t=tally[s.v];
-    // ICU 從 2026-10 起每班 2 點，這些點值「已」併入上表點值欄；此處只是明細對帳
+    // ICU 只有 2026-10、11 月每班 2 點，這些點值「已」併入上表點值欄；此處只是明細對帳
     const perDoc=Object.entries(t.byDoc).map(([id,v])=>`${getDocName(id)} ${v.cnt}班/${v.hrs}h${v.pts?`/${v.pts}點`:''}`).join('、');
     return `<div style="margin-top:4px"><strong style="color:${s.color}">${s.name}</strong>（共 ${t.cnt} 班 / ${t.hrs} 小時${t.pts?` / ${t.pts} 點`:''}）：${perDoc}</div>`;
   }).join('');
-  el.innerHTML=`<div class="alert" style="background:#eceff1;border:1px solid #b0bec5;color:#37474f;padding:8px 12px;border-radius:6px;font-size:13px"><strong>📋 特殊項目統計（楊天／ICU／病房，時數不計入急診總時數；ICU 2026-10 起每班 2 點，已列在上表「ICU點值」欄並計入總點值）：</strong>${blocks}</div>`;
+  el.innerHTML=`<div class="alert" style="background:#eceff1;border:1px solid #b0bec5;color:#37474f;padding:8px 12px;border-radius:6px;font-size:13px"><strong>📋 特殊項目統計（楊天／ICU／病房，時數不計入急診總時數${tally.icu&&tally.icu.pts?'；ICU 每班 2 點，已列在上表「ICU點值」欄並計入總點值':''}）：</strong>${blocks}</div>`;
 }
 
 // ============================================================
@@ -6193,12 +6204,14 @@ function exportDoctorHoursCSV(){
   applyPerfPoints(st,_statsYear,_statsMonth); // 績效點值：與統計報表同一支算法
   // 「點值」欄已含 ICU 加點與績效加點；另開「其中ICU點」「其中績效點」兩欄方便對帳。
   // ⚠ 欄名「總時數」「點值」刻意不改：薪資系統 parsePointsCSV 用 /^點值$/、/^總時數$/ 找欄，改了會讀不到。
-  const rows=[['醫師','白班(8-16)','小夜(16-02)','大夜(02-08)','總時數','點值','班次數','其中ICU點','其中績效點']];
+  // 「其中ICU點」欄只有 2026-10、11 月才放（12 月起沒有 ICU 班）；薪資系統照欄名找欄，少一欄不影響。
+  const showIcu=icuPointMonth(_statsYear,_statsMonth);
+  const rows=[['醫師','白班(8-16)','小夜(16-02)','大夜(02-08)','總時數','點值','班次數',...(showIcu?['其中ICU點']:[]),'其中績效點']];
   for(const doc of docsOrdered()){
     const s=st[doc.id];
     const wDay=s.w816+s.h816, wEve=s.w1602+s.h1602, wNight=s.w028+s.h028;
     const totalH=wDay+wEve+wNight;
-    rows.push([doc.name,wDay,wEve,wNight,totalH,s.pts.toFixed(1),s.cnt,s.icuPts||0,s.perfPts||0]);
+    rows.push([doc.name,wDay,wEve,wNight,totalH,s.pts.toFixed(1),s.cnt,...(showIcu?[s.icuPts||0]:[]),s.perfPts||0]);
   }
   // 換行改用 \r\n，與班表 CSV 一致。
   // 薪資系統（急診\程式\醫師薪資\index.html 的 parsePointsCSV）以 /\r?\n/ 分行，吃得下 \r\n。
@@ -6322,6 +6335,7 @@ function generatePDF(){
           `<div style="margin-top:3px">・${_escHtml(it.name||'(未命名項目)')}（每人 ${Math.round((Number(it.pts)||0)*10)/10} 點）：${_escHtml(perfDocNames(it))}</div>`
         ).join('')}</div>`
     : '';
+  const showIcu=icuPointMonth(y,m); // 「ICU點值」欄只有 2026-10、11 月
   const statsRows=statsDocsOrdered().map(doc=>{
     const s=st[doc.id];
     const totalH=s.w816+s.h816+s.w1602+s.h1602+s.w028+s.h028;
@@ -6330,7 +6344,7 @@ function generatePDF(){
       <td style="background:#dbeafe">${s.w816||'-'}</td><td style="background:#fef9c3">${s.h816||'-'}</td>
       <td style="background:#dbeafe">${s.w1602||'-'}</td><td style="background:#fef9c3">${s.h1602||'-'}</td>
       <td style="background:#dbeafe">${s.w028||'-'}</td><td style="background:#fef9c3">${s.h028||'-'}</td>
-      <td>${s.icuPts||'-'}</td><td>${s.perfPts?(Math.round(s.perfPts*10)/10):'-'}</td><td><b>${totalH}</b></td><td><b>${s.pts.toFixed(1)}</b></td><td>${s.cnt}</td><td>${s.shifts}</td><td>${s.consecMax}天</td>
+      ${showIcu?`<td>${s.icuPts||'-'}</td>`:''}<td>${s.perfPts?(Math.round(s.perfPts*10)/10):'-'}</td><td><b>${totalH}</b></td><td><b>${s.pts.toFixed(1)}</b></td><td>${s.cnt}</td><td>${s.shifts}</td><td>${s.consecMax}天</td>
     </tr>`;
   }).join('');
 
@@ -6401,7 +6415,7 @@ function generatePDF(){
       <th colspan="2" style="background:#1565c0">08:00–16:00</th>
       <th colspan="2" style="background:#00695c">16:00–02:00</th>
       <th colspan="2" style="background:#4527a0">02:00–08:00</th>
-      <th rowspan="2">ICU點值</th><th rowspan="2">績效點值</th><th rowspan="2">急診總時數</th><th rowspan="2">總點值</th><th rowspan="2">急診總班數</th><th rowspan="2">轉班次</th><th rowspan="2">最長連班</th>
+      ${showIcu?'<th rowspan="2">ICU點值</th>':''}<th rowspan="2">績效點值</th><th rowspan="2">急診總時數</th><th rowspan="2">總點值</th><th rowspan="2">急診總班數</th><th rowspan="2">轉班次</th><th rowspan="2">最長連班</th>
     </tr>
     <tr>
       <th class="sub-th" style="background:#bbdefb;color:#0d47a1">平日H</th><th class="sub-th" style="background:#ffe0b2;color:#bf360c">假日H</th>
