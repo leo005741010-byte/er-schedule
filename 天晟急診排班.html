@@ -309,17 +309,47 @@ body.mobile-view #lock-banner{position:sticky;top:0;z-index:870;
   padding-top:calc(8px + env(safe-area-inset-top));cursor:default;}
 /* 看板模式為唯讀，無法在此取消完成 → 隱藏「點此…」提示 */
 body.mobile-view #lock-banner u{display:none;}
-body.mobile-view #tabs{position:sticky;top:var(--ms-banner-h,0px);z-index:860;background:#fff;
-  padding-top:env(safe-area-inset-top);box-shadow:0 1px 5px rgba(0,0,0,.10);}
-/* 有橫幅時安全區已由橫幅讓出，分頁列不再重複讓一次 */
-body.mobile-view.month-completed #tabs{padding-top:0;}
-body.mobile-view #cal-header{position:sticky;z-index:855;
-  top:calc(var(--ms-banner-h,0px) + var(--ms-tabs-h,44px));
+/* 分頁列固定時停在瀏海／動態島「下方」，瀏海那一條用分頁列往上延伸的白底（::before）蓋住。
+   2026-12-15 主任回報：原本用 padding-top 讓出安全區，還沒往上捲時那段 padding 就是
+   標題列和分頁列中間的一大塊空白。::before 不佔版面，標題列（z-index 較高）蓋在它上面，
+   標題列捲走後它才露出來遮住狀態列。 */
+body.mobile-view #header{z-index:880;}
+body.mobile-view #tabs{position:sticky;top:calc(var(--ms-banner-h,0px) + env(safe-area-inset-top));z-index:860;background:#fff;
+  box-shadow:0 1px 5px rgba(0,0,0,.10);}
+body.mobile-view #tabs::before{content:'';position:absolute;left:0;right:0;bottom:100%;
+  height:env(safe-area-inset-top);background:#fff;}
+/* 有橫幅時安全區已由橫幅讓出，分頁列直接貼在橫幅下緣 */
+body.mobile-view.month-completed #tabs{top:var(--ms-banner-h,0px);}
+body.mobile-view.month-completed #tabs::before{display:none;}
+body.mobile-view #cal-header,body.mobile-view #np-header{position:sticky;z-index:855;
+  top:calc(var(--ms-banner-h,0px) + env(safe-area-inset-top) + var(--ms-tabs-h,44px));
   background:#f0f2f5;margin:0 -10px 6px;padding:5px 10px 3px;box-shadow:0 3px 6px -3px rgba(0,0,0,.15);}
+body.mobile-view.month-completed #cal-header,body.mobile-view.month-completed #np-header{
+  top:calc(var(--ms-banner-h,0px) + var(--ms-tabs-h,44px));}
+/* 看板（唯讀）：醫師班表／專師班表／預假／統計四個分頁平分一排 */
+body.view-only.mobile-view #tabs{flex-wrap:nowrap;}
+body.view-only.mobile-view .tab{flex:1 1 0;min-width:0;text-align:center;padding:10px 2px;white-space:nowrap;font-size:clamp(11px,3.4vw,13px);}
 body.mobile-view #doc-legend{flex-wrap:wrap;gap:3px;padding:2px 0 4px;}
 /* 只調尺寸；選取狀態的框線/底色由 renderCalendar 的 inline style 控制，不覆蓋 */
 body.mobile-view .legend-item{font-size:12px;padding:5px 6px !important;border-radius:12px !important;}
 body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
+/* ===== 專師班表（唯讀，讀 Google 試算表） ===== */
+#np-header{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;font-size:12px;}
+#np-legend{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0;}
+body.mobile-view #np-legend{gap:3px;padding:2px 0 4px;}
+#np-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;}
+#np-grid .cal-day{min-height:96px;cursor:default;}
+#np-grid .cal-day:hover{border-color:#dde3ea;box-shadow:none;}
+#np-grid .cal-day.today{border:2px solid #1a4a7a;box-shadow:0 0 0 3px rgba(26,74,122,.16);}
+#np-grid .shift-doc{cursor:default;}
+body.mobile-view #np-grid{display:none;}
+body:not(.mobile-view) #np-mobile{display:none;}
+body.board-mode #np-mobile{padding-bottom:100px;}
+.np-alert{background:#fff3cd;border:1px solid #ffc107;color:#856404;border-radius:6px;padding:8px 12px;margin-bottom:8px;font-size:13px;line-height:1.6;}
+.np-alert.err{background:#fdecea;border-color:#ef5350;color:#8c1d18;}
+.np-dep{font-size:10px;color:#8a94a6;margin-left:6px;}
+.np-gap{height:6px;}
+.np-foot{text-align:center;color:#9aa5b4;font-size:11px;padding:10px 0 4px;grid-column:1/-1;}
 /* ===== PERSONAL PAGE ===== */
 #personal-page-wrap{max-width:700px;margin:0 auto;}
 .personal-card{background:#fff;border-radius:8px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.1);}
@@ -408,7 +438,8 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
 </div>
 
 <div id="tabs">
-  <div class="tab active" data-tab="schedule" onclick="switchTab('schedule')">📅 排班表</div>
+  <div class="tab active" data-tab="schedule" onclick="switchTab('schedule')">📅 醫師班表</div>
+  <div class="tab" data-tab="np" onclick="switchTab('np')">🗓️ 專師班表</div>
   <div class="tab" data-tab="doctors" data-pwa-hide onclick="switchTab('doctors')">👨‍⚕️ 醫師設定</div>
   <div class="tab" data-tab="prereq" onclick="switchTab('prereq')">📝 預假/預班</div>
   <div class="tab" data-tab="stats" onclick="switchTab('stats')">📈 統計報表</div>
@@ -417,7 +448,7 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
 
 <div id="content">
 
-  <!-- ======= 排班表 ======= -->
+  <!-- ======= 醫師班表 ======= -->
   <div id="tab-schedule" class="tab-pane active">
     <div id="cal-header">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -450,6 +481,17 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
     </div>
     <div id="calendar-grid"></div>
     <div id="mobile-schedule" style="display:none"></div>
+  </div>
+
+  <!-- ======= 專師班表（唯讀：讀專師班表 Google 試算表的每月分頁） ======= -->
+  <div id="tab-np" class="tab-pane">
+    <div id="np-header">
+      <div id="np-legend"></div>
+      <button class="action-btn" data-pwa-hide onclick="setNpSheet()" title="設定專師班表的 Google 試算表網址" style="background:#1a4a7a;color:#fff">🔗 專師試算表</button>
+    </div>
+    <div id="np-alert"></div>
+    <div id="np-grid"></div>
+    <div id="np-mobile"></div>
   </div>
 
   <!-- ======= 醫師設定 ======= -->
@@ -653,7 +695,8 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
   <div class="man-toc">
     <a href="#man-intro">系統介紹</a>
     <a href="#man-interface">介面總覽</a>
-    <a href="#man-calendar">排班表</a>
+    <a href="#man-calendar">醫師班表</a>
+    <a href="#man-np">專師班表</a>
     <a href="#man-doctors">醫師設定</a>
     <a href="#man-prereq">預假/預班</a>
     <a href="#man-holiday">假日設定</a>
@@ -704,7 +747,8 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
     <table class="man-tbl">
       <thead><tr><th>頁籤</th><th>內容</th></tr></thead>
       <tbody>
-        <tr><td>📅 排班表</td><td>月曆形式的排班主畫面</td></tr>
+        <tr><td>📅 醫師班表</td><td>月曆形式的排班主畫面</td></tr>
+        <tr><td>🗓️ 專師班表</td><td>專科護理師班表（唯讀，讀 Google 試算表）</td></tr>
         <tr><td>👨‍⚕️ 醫師設定</td><td>新增、編輯醫師資料與偏好</td></tr>
         <tr><td>📝 預假/預班</td><td>登錄醫師預定假日或預定上班</td></tr>
         <tr><td>📈 統計報表</td><td>各醫師時數、點值、班次統計</td></tr>
@@ -713,9 +757,9 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
     </table>
   </div>
 
-  <!-- 3 排班表 -->
+  <!-- 3 醫師班表 -->
   <div class="man-sec" id="man-calendar">
-    <h3>3. 排班表</h3>
+    <h3>3. 醫師班表</h3>
     <h4>班別說明</h4>
     <table class="man-tbl">
       <thead><tr><th>班別</th><th>時間</th><th>時數</th></tr></thead>
@@ -726,7 +770,7 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
         <tr><td><span class="man-badge mb-大夜">大夜</span></td><td>20:00 – 08:00</td><td>12 小時（固定）</td></tr>
       </tbody>
     </table>
-    <div class="man-note"><strong>🔪 切割點</strong> 早班與小夜的交接時間。預設<strong>平日 20:00、假日 17:00</strong>（含週六日與自訂假日），可在排班表上方兩個下拉選單分別調整。<strong style="color:#c0392b">切割點是「每個月各自」的設定</strong>——工具列會顯示目前月份（例如「9月切割點：」），改它只影響該月，其他月份（含已完成的月份、薪資已結算的月份）完全不受影響；還沒設定過的月份沿用出廠預設（平日 20:00／假日 17:00）。單日若要調整，請在「當日排班」視窗直接修改該班別的<strong>時間欄（HH-HH）</strong>覆寫起訖時間。
+    <div class="man-note"><strong>🔪 切割點</strong> 早班與小夜的交接時間。預設<strong>平日 20:00、假日 17:00</strong>（含週六日與自訂假日），可在醫師班表上方兩個下拉選單分別調整。<strong style="color:#c0392b">切割點是「每個月各自」的設定</strong>——工具列會顯示目前月份（例如「9月切割點：」），改它只影響該月，其他月份（含已完成的月份、薪資已結算的月份）完全不受影響；還沒設定過的月份沿用出廠預設（平日 20:00／假日 17:00）。單日若要調整，請在「當日排班」視窗直接修改該班別的<strong>時間欄（HH-HH）</strong>覆寫起訖時間。
     <br>・<strong>本月已經排好班之後才改切割點</strong>：會詢問要不要把新切割點套用到已排好的日子。按「確定」只改早班／小夜的上下班時間、<strong>不換人</strong>（鎖定的日子／班別、有自訂時間的日子、會讓人休息不足 12 小時的日子不動；改完不滿意可按「↩ 還原」）；按「取消」則只改設定，下次自動排班才套用。因為不換人，<strong>早班／小夜的時數會跟著變</strong>（例：切割點從 20:00 改 16:00，每班小夜從 6 小時變 10 小時），套用後請看統計報表；想拉平可改勾「⚖ 平均」。
     <br>※ 唯一例外：若某人前一天上大夜、隔天接小夜，為滿足 12 小時休息，該日切割點會自動改為 20:00。</div>
     <div class="man-note" style="border-left-color:#6a1b9a"><strong>🏆 績效點值</strong> 統計報表上方的「🏆 績效點值」按鈕。可自行輸入任意筆<strong>績效內容</strong>（例如教學查房、論文發表、品質專案）與該項目的<strong>點值</strong>，再勾選有達成的<strong>專任醫師</strong>；勾到的人該月各加該項目的點值（同一項目每人點值相同，要給不同點數就分成兩個項目）。
@@ -734,7 +778,7 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
     <br>・點值<strong>併入統計報表的「總點值」</strong>與匯出的醫師時數 CSV（CSV 多一欄「其中績效點」對帳），<strong>不影響時數、班數與自動排班</strong>。
     <br>・統計表下方會列出「績效點值明細」（哪個項目、幾點、誰達成），匯出的單檔 HTML 班表也會附上。
     <br>・該月按過「完成本月」後，績效點值一併變成唯讀（要改請先取消完成）。</div>
-    <div class="man-note" style="border-left-color:#5e35b1"><strong>⚖ 平均（切割點自動均衡）</strong> 排班表上方切割點旁的勾選框，<strong>同樣是逐月設定</strong>（可以 8 月用平均、9 月固定 20:00）。勾選後該月<strong>不分平日／假日</strong>，兩個預設下拉會變灰停用，改由系統<strong>逐日</strong>在 <strong>16:00 / 17:00 / 18:00 / 20:00</strong> 四個切點中挑一個。
+    <div class="man-note" style="border-left-color:#5e35b1"><strong>⚖ 平均（切割點自動均衡）</strong> 醫師班表上方切割點旁的勾選框，<strong>同樣是逐月設定</strong>（可以 8 月用平均、9 月固定 20:00）。勾選後該月<strong>不分平日／假日</strong>，兩個預設下拉會變灰停用，改由系統<strong>逐日</strong>在 <strong>16:00 / 17:00 / 18:00 / 20:00</strong> 四個切點中挑一個。
     <br>挑選依據是<strong>時數</strong>：早班＋小夜合計固定 18 小時，切割點等於把這 18 小時在兩人之間重新分配，所以系統會把切點往「離個人目標時數還差比較多的那位」偏，讓全科時數盡量拉平（個人目標＝全科平均＋時數偏好×10，仍尊重醫師設定裡的時數偏好）。
     <br>套用時機：按「⚡ 自動排班」時計算，會連跑 3 輪讓月初、月底一起收斂；本月已經排好班時勾選／取消勾選，也會詢問是否立刻套用到已排好的日子（不換人）。<strong>已鎖定的日子／班別、預班指定的自訂時段一律不動</strong>；「大夜隔天接小夜必須 20:00」的 12 小時休息鐵律仍優先於均衡。
     <br>每天實際的切點不會另外標示（畫面較清爽），要核對請直接看月曆每格顯示的班別起訖時間（例：早班 08:00-17:00 即代表當天切在 17:00）。取消勾選即恢復平日 20:00／假日 17:00 的原本規則。
@@ -756,7 +800,7 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
     <div class="man-step"><div class="man-sn">4</div><div class="man-sb">點「確認」儲存，系統自動存檔。</div></div>
     <p>點擊月曆上方的醫師徽章可篩選顯示單一醫師的班別，點「全部」恢復全顯示。切割點可選 16:00 / 17:00 / 18:00 / 20:00（已取消 19:00）；勾選「⚖ 平均」則由系統依時數自動在這四個切點之間逐日挑選。切割點與「⚖ 平均」都是<strong>每月獨立</strong>，切換月份時工具列會自動顯示該月的設定。</p>
     <h4>📢 晨會報告（每月指派報告人）</h4>
-    <p>晨會報告在<strong>每月第 1、3 個週四 08:00</strong>，報告人每個月（甚至同月兩次）可以不同。按排班表工具列的「📢 晨會報告」，即可<strong>逐一指派</strong>本月兩個報告日各由誰報告；工具列右邊會即時顯示本月指派結果，月曆對應那天也會出現綠色「📢 姓名」標記（點它可直接修改）。</p>
+    <p>晨會報告在<strong>每月第 1、3 個週四 08:00</strong>，報告人每個月（甚至同月兩次）可以不同。按醫師班表工具列的「📢 晨會報告」，即可<strong>逐一指派</strong>本月兩個報告日各由誰報告；工具列右邊會即時顯示本月指派結果，月曆對應那天也會出現綠色「📢 姓名」標記（點它可直接修改）。</p>
     <div class="man-step"><div class="man-sn">1</div><div class="man-sb">切到要排的月份 → 按「📢 晨會報告」→ 兩個報告日各選一位醫師 →「✔ 確認」。</div></div>
     <div class="man-step"><div class="man-sn">2</div><div class="man-sb">懶得想輪到誰：按「⏭ 接續輪替」，系統會從<strong>上一次有指派的報告人</strong>往下接著輪（可再手動調整）。視窗內也會列出上個月是誰、以及每位醫師最近一次報告的月份。</div></div>
     <div class="man-step"><div class="man-sn">3</div><div class="man-sb">指派完再按「⚡ 自動排班」，系統會確保被指派的人當天排到<strong>主白／早班</strong>，或前一天<strong>大夜</strong>（可接早上的晨會）。</div></div>
@@ -783,6 +827,19 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
     <div class="man-note"><strong>💡 說明</strong> 勾了「固定時段」的日子，統計報表的人力檢查會以這天規劃的人數為標準（例：過年 10–22 點三位醫師不算超額）。楊天／ICU／病房沒選醫師不會被自動補人。</div>
   </div>
 
+  <!-- 3-1 專師班表 -->
+  <div class="man-sec" id="man-np">
+    <h3>3-1. 專師班表</h3>
+    <p>「🗓️ 專師班表」顯示急診專科護理師的班，<strong>只能看、不能改</strong>，直接讀專師班表的 Google 試算表（每月一張「1月」…「12月」分頁）。試算表改了，這裡在切換月份、重新打開或約 2 分鐘後就跟著更新。專師不用預假／預班，也不列入統計報表。</p>
+    <ul>
+      <li>手機一天一張卡、電腦一天一格：上排內科、下排外科，左邊白班、右邊夜班；那個時段沒有人顯示「空缺」。當月沒有外科（或內科）專師的，那一排不顯示。</li>
+      <li>格子填 <strong>0820</strong>＝08:00-20:00、<strong>2008</strong>＝20:00-08:00，其他 4 碼（例 0816、2004）照起訖時間顯示；OFF、特、補8 等假別不顯示；姓名下面那一列（費4、晨會…）不讀。</li>
+      <li>分頁上「年」「月」兩格要是正在看的年月才會顯示，否則出現「試算表還沒有○年○月的專師班表」（例：明年 1 月還沒排時，「1月」分頁仍是今年的）。</li>
+      <li>點上方姓名只看那位專師的班，再點一次或點「全部」回到全部。</li>
+      <li>試算表網址在完整版按「🔗 專師試算表」貼上（換新的試算表也在這裡換），存在雲端、所有裝置共用。試算表要開「知道連結的人可以檢視」。</li>
+    </ul>
+  </div>
+
   <!-- 4 醫師設定 -->
   <div class="man-sec" id="man-doctors">
     <h3>4. 醫師設定</h3>
@@ -798,7 +855,7 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
         <tr><td>不排白班</td><td>勾選後僅排小夜或大夜</td></tr>
         <tr><td>可 N OFF D</td><td>解除該醫師的「大夜 → 休一天 → 白班」禁令。<strong>不勾（預設）</strong>＝維持鐵律，自動排班不會排、手動排到會列入違規事項；<strong>勾選</strong>＝允許這樣接班，也不再報違規。休息時數與其他規則不受影響。</td></tr>
         <tr><td>醫務會議</td><td><strong>強制</strong>每月至少排一個週四主白/早班供簽到（僅在整月週四皆預假/鎖定時例外，統計會警告）</td></tr>
-        <tr><td>晨會報告</td><td>系統確認報告週四當天有主白/早班，或前天有大夜。<strong>這是預設值</strong>：某月若已用排班表的「📢 晨會報告」指派報告人，該月一律以指派為準，不看這個勾選</td></tr>
+        <tr><td>晨會報告</td><td>系統確認報告週四當天有主白/早班，或前天有大夜。<strong>這是預設值</strong>：某月若已用醫師班表的「📢 晨會報告」指派報告人，該月一律以指派為準，不看這個勾選</td></tr>
       </tbody>
     </table>
   </div>
@@ -975,7 +1032,7 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
   <div class="modal" style="max-width:760px">
     <h2 id="perf-modal-title">🏆 績效點值</h2>
     <div id="perf-ro-note" style="display:none;background:#fff3cd;border:1px solid #ffe08a;color:#8a6d00;border-radius:5px;padding:6px 10px;font-size:12px;margin-bottom:8px">
-      ✅ 本月已標記「完成」，績效點值為唯讀。要修改請先到排班表按「完成本月」取消。
+      ✅ 本月已標記「完成」，績效點值為唯讀。要修改請先到醫師班表按「完成本月」取消。
     </div>
     <div style="font-size:11px;color:#667;margin-bottom:10px;line-height:1.6">
       自行輸入績效內容與點值，再勾選有達成的<strong>專任醫師</strong>；勾到的人該月各加該項目的點值。<br>
@@ -1045,7 +1102,7 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
     <div class="check-row"><input type="checkbox" id="pref-cluster"><label for="pref-cluster">大夜班集中 (大夜盡量連上，避免上1休1上1)</label></div>
     <div class="check-row"><input type="checkbox" id="pref-noffd"><label for="pref-noffd">可 N OFF D (大夜休一天即可接白班；不勾＝維持「大夜→OFF→白班」禁令)</label></div>
     <div class="check-row"><input type="checkbox" id="pref-medMeeting"><label for="pref-medMeeting">醫務會議 (每週四13:30-14:30，本月需至少一次主白/早班)</label></div>
-    <div class="check-row"><input type="checkbox" id="pref-morningReport"><label for="pref-morningReport">晨會報告 (第1、3週四08:00，需排主白/早班或週三大夜)<br><span style="font-size:11px;color:#777">※ 這裡是「沒有逐月指派的月份」才套用的預設；每月輪流報告請用排班表的「📢 晨會報告」逐月指定</span></label></div>
+    <div class="check-row"><input type="checkbox" id="pref-morningReport"><label for="pref-morningReport">晨會報告 (第1、3週四08:00，需排主白/早班或週三大夜)<br><span style="font-size:11px;color:#777">※ 這裡是「沒有逐月指派的月份」才套用的預設；每月輪流報告請用醫師班表的「📢 晨會報告」逐月指定</span></label></div>
     <div class="modal-actions">
       <button class="btn-secondary" onclick="closeModal('doctor-modal')">取消</button>
       <button class="btn-primary" onclick="saveDoc()">儲存</button>
@@ -1095,6 +1152,8 @@ let state = {
   schedule: {},
   preRequests: {},
   avoidPairs: [],
+  // 專師班表 Google 試算表的 ID（2026-12-15）：存雲端，公開網頁檔裡不放資料來源網址
+  npSheet: '',
   doctors: [
     {id:'d1',name:'陳孝綱',type:'full',color:'#1565c0',prefs:defPrefs()},
     {id:'d2',name:'賴雨濃',type:'full',color:'#2e7d32',prefs:defPrefs()},
@@ -1149,6 +1208,7 @@ function applyViewMode(){
   const _wasView=_viewOnly;
   _viewOnly = computeViewOnly();
   if(_viewOnly&&!_wasView) _msWantScroll=true; // 進入看板模式時定位到今天
+  document.body.classList.toggle('view-only',_viewOnly);
   document.querySelectorAll('[data-pwa-hide]').forEach(el=>{ el.style.display = _viewOnly?'none':''; });
   const badge=document.getElementById('_pwa-badge'); if(badge) badge.style.display=_viewOnly?'inline':'none';
   const tbtn=document.getElementById('btn-view-toggle');
@@ -1316,7 +1376,7 @@ function toggleDocFilter(docId){
 }
 let _prListYear = new Date().getFullYear();
 let _prListMonth = new Date().getMonth();
-// 以下月份切換一律走 setViewMonth，與排班表月份連動
+// 以下月份切換一律走 setViewMonth，與醫師班表月份連動
 function changePRListMonth(delta){ setViewMonth(_prListYear, _prListMonth+delta); }
 let _statsYear = new Date().getFullYear();
 let _statsMonth = new Date().getMonth();
@@ -3451,14 +3511,15 @@ function _syncScheduleViewMode(){
     grid.style.display='grid';
     mob.style.display='none';
   }
+  if(_npPaneOn()) renderNP();
   _updateMonthBar();
 }
 
-// 底部月份切換列：僅在看板檢視 + 停留在排班表頁時顯示
+// 底部月份切換列：僅在看板檢視 + 停留在醫師班表頁時顯示
 function _updateMonthBar(){
   const bar=document.getElementById('ms-monthbar'); if(!bar) return;
-  const pane=document.getElementById('tab-schedule');
-  const show=_useMobileSchedule() && !!pane && pane.classList.contains('active');
+  const isOn=id=>{const p=document.getElementById(id); return !!p&&p.classList.contains('active');};
+  const show=_useMobileSchedule() && (isOn('tab-schedule')||isOn('tab-np'));
   document.body.classList.toggle('board-mode', show);
   const lbl=document.getElementById('ms-month-label');
   if(lbl) lbl.textContent=`${state.year}年${state.month+1}月`;
@@ -3511,39 +3572,46 @@ function _syncStickyVars(){
 
 // 讓「分頁列＋醫師選項」兩排 sticky 完全咬合所需的捲動量
 // ＝標題列高度 ＋ 內容區上邊距（標題列捲掉後，醫師選項才會貼到分頁列下緣）
-function _msMinScroll(){
-  const hdr=document.getElementById('header'), ct=document.getElementById('content');
-  const pad=ct?(parseFloat(getComputedStyle(ct).paddingTop)||0):0;
-  return (hdr?hdr.offsetHeight:0)+pad;
+// 分頁列固定時離畫面上緣的距離：有唯讀橫幅＝橫幅高，沒有＝瀏海／動態島安全區
+function _msTabsTop(){
+  const tb=document.getElementById('tabs'); if(!tb) return 0;
+  const v=parseFloat(getComputedStyle(tb).top);
+  return isNaN(v)?0:v;
 }
-function _msPadForStickyHeader(){
-  const mob=document.getElementById('mobile-schedule'); if(!mob) return;
+function _msMinScroll(){
+  const hdr=document.getElementById('header'), ct=document.getElementById('content'), bn=document.getElementById('lock-banner');
+  const pad=ct?(parseFloat(getComputedStyle(ct).paddingTop)||0):0;
+  const bnH=bn?(bn.offsetHeight||0):0;
+  return Math.max(0,(hdr?hdr.offsetHeight:0)+pad+bnH-_msTabsTop());
+}
+function _msPadForStickyHeader(wrapId){
+  const mob=document.getElementById(wrapId||'mobile-schedule'); if(!mob) return;
   mob.style.minHeight='';
   if(!document.body.classList.contains('mobile-view')) return;
+  const pane=mob.closest('.tab-pane');
+  if(pane&&!pane.classList.contains('active')) return; // 分頁沒顯示時量不到高度
   // 用 body.scrollHeight 取真實內容高度；documentElement.scrollHeight 會被視窗高度墊底，
   // 內容比一頁短時永遠回傳視窗高，算出來的差額會不足。
   const need=(window.innerHeight+_msMinScroll()+2)-document.body.scrollHeight;
   if(need>0) mob.style.minHeight=(mob.offsetHeight+need)+'px';
 }
-function _msScrollToToday(){
-  const wrap=document.getElementById('mobile-schedule');
-  if(!wrap||wrap.style.display==='none') return;
+function _msScrollToToday(wrapId,chId){
+  const wrap=document.getElementById(wrapId||'mobile-schedule');
+  if(!wrap||wrap.style.display==='none'||!wrap.offsetParent) return;
   // 橫幅可能在渲染後才出現/消失（切月時），先依「現在的」版面重算可捲動高度
-  _msPadForStickyHeader();
+  _msPadForStickyHeader(wrapId);
   const tb=document.getElementById('tabs');
-  const ch=document.getElementById('cal-header');
-  const hdr=document.getElementById('header');
-  const bn=document.getElementById('lock-banner');
-  // 唯讀橫幅也是固定區的一部分（未顯示時 offsetHeight 為 0），必須一併扣除，
-  // 否則卡片會躲到橫幅後面
-  const bnH=bn?bn.offsetHeight:0;
-  const tabsH=tb?tb.offsetHeight:0, chH=ch?ch.offsetHeight:0, headerH=hdr?hdr.offsetHeight:0;
+  const ch=document.getElementById(chId||'cal-header');
+  // 分頁列固定的位置＝唯讀橫幅高（有橫幅時）或瀏海安全區，必須一併扣除，
+  // 否則卡片會躲到橫幅／分頁列後面
+  const tabsTop=_msTabsTop();
+  const tabsH=tb?tb.offsetHeight:0, chH=ch?ch.offsetHeight:0;
   // 兩排 sticky 完全咬合（分頁列貼齊上緣、醫師選項緊接其下）。
   // 用實測殘餘差距補捲，不必依賴 padding/margin 的假設，任何機型都會對齊。
   const engageSticky=()=>{
     if(!ch) return;
-    // 醫師選項列的咬合位置＝橫幅高＋分頁列高（漏算橫幅會多捲一段，把卡片推到橫幅底下）
-    const gap=ch.getBoundingClientRect().top-(bnH+tabsH);
+    // 醫師選項列的咬合位置＝分頁列固定位置＋分頁列高
+    const gap=ch.getBoundingClientRect().top-(tabsTop+tabsH);
     if(gap>0.5) window.scrollTo(0,Math.round(window.pageYOffset+gap));
   };
   const now=new Date();
@@ -3556,7 +3624,7 @@ function _msScrollToToday(){
   // （整頁置頂會把它們推走，卡片還會被 iPhone 動態島遮住）
   const minY=_msMinScroll();
   const y=target
-    ? Math.max(minY,target.getBoundingClientRect().top+window.pageYOffset-bnH-tabsH-chH-6)
+    ? Math.max(minY,target.getBoundingClientRect().top+window.pageYOffset-tabsTop-tabsH-chH-6)
     : minY;
   window.scrollTo(0,Math.max(0,y));
   engageSticky();
@@ -3644,8 +3712,249 @@ function renderMobileSchedule(){
   if(filt&&shown===0) html+=`<div class="ms-none">${filtName} 本月尚無排班</div>`;
   wrap.innerHTML=html;
   _msPadForStickyHeader(); // 先補足高度，sticky 位置才不會因內容多寡而忽上忽下
-  if(_msWantScroll){ _msWantScroll=false; requestAnimationFrame(_msScrollToToday); }
+  if(_msWantScroll){ _msWantScroll=false; requestAnimationFrame(()=>_msScrollToToday()); }
 }
+
+// ============================================================
+// 專師班表（2026-12-15）：唯讀，直接讀專師班表 Google 試算表的「1月」…「12月」分頁
+// 分頁格式：A 欄 內/外、B 欄姓名；「年」「月」兩列標出這張分頁是哪一年哪一月，
+// 「年」那列的 1~31 是日期欄；格子 0820＝08:00-20:00、2008＝20:00-08:00（任何 4 碼都照起訖時間讀），
+// OFF／特／補8… 等假別不顯示；每人下面那一列（費4、晨會…）是備註，不讀。
+// 試算表 ID 存在雲端 state.npSheet（公開網頁檔裡不放資料來源網址），完整版「🔗 專師試算表」設定。
+// 用 gviz JSONP 讀：不受跨網域限制，連 file:// 開的本機版也讀得到。
+// ⚠ gviz 會依「多數」猜欄位型別：B 欄因為有 2026、1 和備註列的 0，常被猜成數字欄，
+//   姓名就變成空白 → 這時把「年」「月」那幾列當表頭再讀一次，B 欄就是文字了。
+// ============================================================
+const NP_LS_KEY='tienSheng_npSched';   // 只存解析後的班（姓名＋上班時間），讀不到時顯示上次讀到的
+const NP_STALE_MS=2*60*1000;           // 超過 2 分鐘再打開／切月就重新讀
+const NP_COLORS=['#d81b60','#8e24aa','#1e88e5','#00897b','#2e7d32','#ef6c00','#6d4c41','#3949ab','#9e9d24','#546e7a'];
+let _npFilter=null;      // 只看某位專師（姓名；null＝全部）
+let _npWantScroll=false;
+let _npData={};          // 'YYYY-M'(月份 0-based) → {sid,at,ok,people:[{name,dept}],days:{日:[{p,s,e}]}}
+let _npBusy={}, _npErr={}, _npPeopleNow=[];
+try{ const raw=JSON.parse(localStorage.getItem(NP_LS_KEY)||'{}'); if(raw&&typeof raw==='object') _npData=raw; }catch(e){}
+
+function _npSheetId(){ return String(state.npSheet||'').trim(); }
+function _npKey(y,m){ return `${y}-${m}`; }
+function _npPaneOn(){ const p=document.getElementById('tab-np'); return !!p&&p.classList.contains('active'); }
+function _npPersist(){
+  try{
+    const keys=Object.keys(_npData).sort((a,b)=>{ const[ay,am]=a.split('-').map(Number),[by,bm]=b.split('-').map(Number); return (by*12+bm)-(ay*12+am); });
+    const keep={}; keys.slice(0,6).forEach(k=>keep[k]=_npData[k]); // 只留最近 6 個月
+    _npData=keep;
+    localStorage.setItem(NP_LS_KEY,JSON.stringify(keep));
+  }catch(e){}
+}
+let _npSeq=0;
+function _npJsonp(sid,sheetName,headers){
+  return new Promise((resolve,reject)=>{
+    const cb='__npCb'+(++_npSeq)+'_'+Date.now().toString(36);
+    const sc=document.createElement('script');
+    let done=false;
+    const fin=()=>{ done=true; clearTimeout(t); window[cb]=function(){}; sc.remove(); };
+    const t=setTimeout(()=>{ if(!done){ fin(); reject(new Error('timeout')); } },15000);
+    window[cb]=j=>{ if(done) return; fin(); resolve(j); };
+    sc.onerror=()=>{ if(!done){ fin(); reject(new Error('network')); } };
+    sc.src=`https://docs.google.com/spreadsheets/d/${encodeURIComponent(sid)}/gviz/tq?tqx=out:json;responseHandler:${cb}`+
+      `&headers=${headers||0}&sheet=${encodeURIComponent(sheetName)}&_=${Date.now()}`;
+    document.head.appendChild(sc);
+  });
+}
+function _npCellsOf(j){
+  return ((j&&j.table&&j.table.rows)||[]).map(r=>((r&&r.c)||[]).map(c=>{
+    if(!c) return '';
+    const v=(c.f!=null)?c.f:c.v;
+    return v==null?'':String(v).trim();
+  }));
+}
+async function _npFetchRows(sid,m){
+  const sheet=`${m+1}月`;
+  const j=await _npJsonp(sid,sheet,0);
+  if(!j||j.status!=='ok'||!j.table) throw new Error('denied');
+  const rows=_npCellsOf(j);
+  const bType=((j.table.cols||[])[1]||{}).type;
+  const mr=rows.findIndex(r=>r[0]==='月');
+  if(bType&&bType!=='string'&&mr>=0){
+    const j2=await _npJsonp(sid,sheet,mr+1);
+    if(j2&&j2.status==='ok'&&j2.table){
+      _npCellsOf(j2).forEach((r,i)=>{ const t=rows[mr+1+i]; if(t&&r[0]===t[0]) t[1]=r[1]||''; });
+    }
+  }
+  return rows;
+}
+// 4 碼上班時間（前面的 0 被吃掉剩 3 碼也收）：0820→{s:8,e:20}
+function _npParseCode(code){
+  const t=String(code||'').replace(/\s/g,'');
+  if(!/^\d{3,4}$/.test(t)) return null;
+  const p=t.padStart(4,'0'), s=+p.slice(0,2), e=+p.slice(2);
+  if(s>23||e>24||s===e) return null;
+  return {s,e};
+}
+function _npParse(rows,y,m){
+  const yr=rows.findIndex(r=>r[0]==='年'), mr=rows.findIndex(r=>r[0]==='月');
+  if(yr<0||mr<0) return null;
+  if(parseInt(rows[yr][1])!==y||parseInt(rows[mr][1])!==m+1) return null; // 這張分頁還是別年／別月的
+  const dayCol={};
+  rows[yr].forEach((v,c)=>{ if(c>=2&&/^\d{1,2}$/.test(v)){ const d=+v; if(d>=1&&d<=31&&dayCol[d]==null) dayCol[d]=c; } });
+  const nd=daysInMonth(y,m);
+  const people=[], days={};
+  for(let r=Math.max(yr,mr)+1;r<rows.length;r++){
+    const row=rows[r], dept=row[0], name=(row[1]||'').trim();
+    if((dept!=='內'&&dept!=='外')||!name) continue;
+    let any=false; const mine=[];
+    for(let d=1;d<=nd;d++){
+      const c=dayCol[d]; if(c==null) continue;
+      if(row[c]) any=true;
+      const tm=_npParseCode(row[c]); if(tm) mine.push({d,s:tm.s,e:tm.e});
+    }
+    if(!any) continue; // 這個月整列空白（例：還沒到職）
+    let pi=people.findIndex(p=>p.name===name);
+    if(pi<0){ pi=people.length; people.push({name,dept}); }
+    for(const x of mine) (days[x.d]=days[x.d]||[]).push({p:pi,s:x.s,e:x.e});
+  }
+  return {people,days};
+}
+function _npEnsure(y,m){
+  const sid=_npSheetId(); if(!sid) return;
+  const k=_npKey(y,m), ent=_npData[k], err=_npErr[k], now=Date.now();
+  if(_npBusy[k]) return;
+  if(ent&&ent.sid===sid&&now-ent.at<NP_STALE_MS) return;
+  if(err&&err.sid===sid&&now-err.at<NP_STALE_MS) return;
+  _npBusy[k]=true;
+  _npFetchRows(sid,m).then(rows=>{
+    const parsed=_npParse(rows,y,m);
+    _npData[k]=parsed?{sid,at:Date.now(),ok:true,people:parsed.people,days:parsed.days}:{sid,at:Date.now(),ok:false};
+    delete _npErr[k];
+    _npPersist();
+  }).catch(e=>{ _npErr[k]={sid,at:Date.now(),msg:(e&&e.message)||'error'}; })
+  .finally(()=>{ delete _npBusy[k]; if(_npPaneOn()&&state.year===y&&state.month===m) renderNP(); });
+}
+function _npTime(s,e){ const f=h=>`${String(h%24).padStart(2,'0')}:00`; return `${f(s)}-${f(e)}`; }
+function _npStamp(at){ const d=new Date(at),p=n=>String(n).padStart(2,'0'); return `${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+function _npColor(pi){ return NP_COLORS[pi%NP_COLORS.length]; }
+// 某天的班：白班在前、內科在前
+function _npDayList(ent,day){
+  return ((ent.days&&ent.days[day])||[]).map(x=>{
+    const p=ent.people[x.p]||{name:'?',dept:''};
+    return {name:p.name,dept:p.dept,c:_npColor(x.p),day:x.s>=6&&x.s<18,s:x.s,time:_npTime(x.s,x.e)};
+  }).sort((a,b)=>(a.day===b.day?0:(a.day?-1:1))||(a.dept===b.dept?0:(a.dept==='內'?-1:1))||(a.s-b.s));
+}
+function toggleNpFilter(i){
+  const p=_npPeopleNow[i];
+  const name=(i<0||!p)?null:p.name;
+  _npFilter=(name&&_npFilter!==name)?name:null;
+  _npWantScroll=true;
+  renderNP();
+}
+function setNpSheet(){
+  if(blockIfViewOnly()) return;
+  const cur=_npSheetId();
+  const v=prompt('貼上專師班表 Google 試算表的網址（清空＝不顯示專師班表）：',cur?`https://docs.google.com/spreadsheets/d/${cur}/edit`:'');
+  if(v===null) return;
+  const t=v.trim();
+  let id='';
+  if(t){
+    const mm=t.match(/\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/)||t.match(/^([A-Za-z0-9_-]{20,})$/);
+    if(!mm){ showToast('❌ 這不是 Google 試算表的網址','warn'); return; }
+    id=mm[1];
+  }
+  state.npSheet=id; _npErr={};
+  autoSave();
+  renderNP();
+  showToast(id?'✅ 已設定專師班表試算表':'已移除專師班表試算表','ok');
+}
+function renderNP(){
+  const legend=document.getElementById('np-legend'); if(!legend) return;
+  const y=state.year, m=state.month, k=_npKey(y,m), sid=_npSheetId();
+  _npEnsure(y,m);
+  const ent=(_npData[k]&&_npData[k].sid===sid)?_npData[k]:null;
+  const err=_npErr[k], busy=!!_npBusy[k];
+  let alert='';
+  if(!sid) alert='<div class="np-alert">尚未設定專師班表試算表</div>';
+  else if(!ent&&busy) alert='<div class="np-alert">專師班表讀取中…</div>';
+  else if(!ent&&err) alert='<div class="np-alert err">讀不到專師班表（請確認網路，或試算表是否開放「知道連結的人可以檢視」）</div>';
+  else if(ent&&err) alert=`<div class="np-alert err">現在讀不到試算表，顯示 ${_npStamp(ent.at)} 讀到的班表</div>`;
+  else if(ent&&!ent.ok) alert=`<div class="np-alert">試算表還沒有 ${y}年${m+1}月 的專師班表</div>`;
+  document.getElementById('np-alert').innerHTML=alert;
+  const ok=!!(ent&&ent.ok);
+  const people=ok?ent.people:[];
+  _npPeopleNow=people;
+  legend.innerHTML=people.length?(
+    `<span class="legend-item" onclick="toggleNpFilter(-1)" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${!_npFilter?'#1a4a7a':'#ccc'};background:${!_npFilter?'#e8f0fb':'transparent'};color:${!_npFilter?'#1a4a7a':'#999'};font-weight:${!_npFilter?'700':'400'}">全部</span>`+
+    people.map((p,i)=>{
+      const sel=_npFilter===p.name, c=_npColor(i);
+      return `<span class="legend-item" onclick="toggleNpFilter(${i})" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${sel?c:'transparent'};background:${sel?c+'28':'transparent'};font-weight:${sel?'700':'400'}"><span class="color-dot" style="background:${c}"></span>${_escHtml(p.name)}</span>`;
+    }).join('')):'';
+  const foot=ent?`<div class="np-foot">專師班表 ${_npStamp(ent.at)} 更新</div>`:'';
+  const depts=['內','外'].filter(dp=>people.some(p=>p.dept===dp)); // 當月沒有外科（或內科）專師就不畫那一排
+  const todayStr=fmtDate(new Date().getFullYear(),new Date().getMonth(),new Date().getDate());
+  const filtName=_npFilter?_escHtml(_npFilter):'';
+  if(document.body.classList.contains('mobile-view')){
+    // 手機：一天一張卡；上排內科、下排外科，左白班、右夜班（與醫師班表同一套卡片）
+    const wrap=document.getElementById('np-mobile');
+    let html='';
+    if(ok){
+      const dowNames=['一','二','三','四','五','六','日'];
+      const cell=x=>`<div class="ms-cell" style="background:${x.c}14;border-color:${x.c}50"><span class="t">${x.time}<span class="np-dep">${x.dept}科</span></span><span class="n" style="color:${x.c}">${_escHtml(x.name)}</span></div>`;
+      const empty=(dp,isDay)=>`<div class="ms-cell empty"><span class="t">${isDay?'白班':'夜班'}<span class="np-dep">${dp}科</span></span><span class="n">空缺</span></div>`;
+      if(_npFilter) html+=`<div class="ms-monthhint">${filtName} 的班表</div>`;
+      let shown=0;
+      for(const d of monthDates(y,m)){
+        const day=parseInt(d.slice(-2));
+        const xs=_npDayList(ent,day);
+        let body='';
+        if(_npFilter){
+          const mine=xs.filter(x=>x.name===_npFilter);
+          if(!mine.length) continue;
+          body=`<div class="ms-flat">${mine.map(cell).join('')}</div>`;
+        } else {
+          body=depts.map(dp=>{
+            const dd=xs.filter(x=>x.dept===dp&&x.day), nn=xs.filter(x=>x.dept===dp&&!x.day);
+            return `<div class="ms-grid"><div class="ms-col">${dd.length?dd.map(cell).join(''):empty(dp,true)}</div><div class="ms-col">${nn.length?nn.map(cell).join(''):empty(dp,false)}</div></div>`;
+          }).join('<div class="np-gap"></div>');
+        }
+        shown++;
+        const dow=getDOW(d), hol=isHoliday(d), isToday=d===todayStr;
+        html+=`<div class="ms-card${hol?' hol':''}${isToday?' today':''}" data-date="${d}">
+      <div class="ms-head"><span class="ms-date">${m+1}/${day}</span><span class="ms-dow${dow>=5||hol?' wk':''}">週${dowNames[dow]}${hol?'・假日':''}</span>${isToday?'<span class="ms-today-chip">今天</span>':''}</div>
+      ${body}
+    </div>`;
+      }
+      if(_npFilter&&!shown) html+=`<div class="ms-none">${filtName} 本月沒有班</div>`;
+    }
+    wrap.innerHTML=html+foot;
+    _msPadForStickyHeader('np-mobile');
+    if(_npWantScroll&&ok){ _npWantScroll=false; requestAnimationFrame(()=>_msScrollToToday('np-mobile','np-header')); }
+  } else {
+    // 電腦：月曆格（日一二三四五六，與醫師班表同版面），白班在上、夜班在下
+    const grid=document.getElementById('np-grid');
+    if(!ok){ grid.innerHTML=foot; return; }
+    let html=CAL_WEEK_LABELS.map((w,i)=>`<div class="cal-weekday${calIsWeekendCol(i)?' weekend':''}">${w}</div>`).join('');
+    const lead=calLeadBlanks(fmtDate(y,m,1));
+    for(let i=0;i<lead;i++) html+='<div class="cal-day empty"></div>';
+    const chip=dp=>`<span class="ex-chip" style="background:#78909c">${dp}</span>`;
+    for(let day=1;day<=daysInMonth(y,m);day++){
+      const ds=fmtDate(y,m,day), dow=getDOW(ds), hol=isHoliday(ds), isToday=ds===todayStr;
+      const xs=_npDayList(ent,day);
+      let rows='';
+      for(const isD of [true,false]) for(const dp of depts){
+        const g=xs.filter(x=>x.day===isD&&x.dept===dp);
+        if(!g.length){
+          rows+=`<div class="shift-row"><span class="shift-doc empty-slot" style="${_npFilter?'opacity:0.12;':''}"><span class="doc-name">${chip(dp)}空</span><span class="doc-time">${isD?'白班':'夜班'}</span></span></div>`;
+          continue;
+        }
+        for(const x of g){
+          const dim=_npFilter&&x.name!==_npFilter, hl=_npFilter&&x.name===_npFilter;
+          rows+=`<div class="shift-row"><span class="shift-doc" style="background:${x.c}18;border:1px solid ${x.c}60;color:${x.c};${dim?'opacity:0.12;':''}${hl?`box-shadow:0 0 0 2px ${x.c};`:''}"><span class="doc-name">${chip(dp)}${_escHtml(x.name)}</span><span class="doc-time">${x.time}</span></span></div>`;
+        }
+      }
+      html+=`<div class="cal-day${hol?' holiday':''}${isToday?' today':''}"><div class="day-header"><span class="day-num${dow>=5?' weekend-num':''}">${day}</span><div class="day-badges">${isToday?'<span class="badge-today">今天</span>':''}</div></div>${rows}</div>`;
+    }
+    grid.innerHTML=html+foot;
+  }
+}
+// 回到前景時（手機 App 常是喚醒而不是重新載入）順便重讀
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&_npPaneOn()) renderNP(); });
 
 // ============================================================
 // DAY MODAL — draft-based, Confirm/Cancel, no rule enforcement
@@ -4647,7 +4956,7 @@ function _perfNewId(){ return 'p'+Date.now().toString(36)+Math.random().toString
 
 function openPerfModal(){
   if(blockIfViewOnly()) return;
-  // 注意：績效跟著「統計報表的月份」(_statsYear/_statsMonth) 走，不是排班表的檢視月份，
+  // 注意：績效跟著「統計報表的月份」(_statsYear/_statsMonth) 走，不是醫師班表的檢視月份，
   // 所以唯讀判斷不能用 blockIfCompleted()（那個看的是 state.year/month）。
   _perfReadonly=_completedMonths.has(_perfMKey(_statsYear,_statsMonth));
   _perfDraft=JSON.parse(JSON.stringify(perfItemsOf(_statsYear,_statsMonth)));
@@ -4787,7 +5096,7 @@ function savePerfModal(){
 }
 
 // ============================================================
-// 晨會報告指派（每個報告日一位；跟著「排班表的檢視月份」走）
+// 晨會報告指派（每個報告日一位；跟著「醫師班表的檢視月份」走）
 // 編輯採 draft：改的都是 _repDraft，按「確認」才寫回 state.reporters。
 // ============================================================
 let _repDraft=null, _repReadonly=false;
@@ -5629,11 +5938,12 @@ function showToast(msg,type='ok'){
   t._tid=setTimeout(()=>{t.style.opacity='0';},3000);
 }
 function closeModal(id){document.getElementById(id).classList.remove('show');renderCalendar();}
-// 全站唯一的月份切換入口：排班表／統計報表／預假預班三處月份一律連動
+// 全站唯一的月份切換入口：醫師班表／統計報表／預假預班三處月份一律連動
 function setViewMonth(y,m){
   if(m<0){m=11;y--;} if(m>11){m=0;y++;}
   state.year=y; state.month=m;
   _msWantScroll=true; // 切到當月時定位今天；其他月份則回到月初
+  _npWantScroll=true;
   _statsYear=y; _statsMonth=m;
   _prListYear=y; _prListMonth=m;
   if(typeof prCal==='object'){ prCal.year=y; prCal.month=m; }
@@ -5699,6 +6009,8 @@ function switchTab(name){
   if(name==='prereq'){_prListYear=state.year;_prListMonth=state.month;prCal.year=state.year;prCal.month=state.month;renderPRTab();}
   if(name==='stats'){_statsYear=state.year;_statsMonth=state.month;renderStats();}
   if(name==='personal') renderPersonalTab();
+  if(name==='np'){ _npWantScroll=true; renderNP(); }
+  if(name==='schedule'&&document.body.classList.contains('mobile-view')) _msPadForStickyHeader();
   _updateMonthBar();
 }
 function finishAutoSchedule(){
@@ -5912,6 +6224,8 @@ function applyCloudData(data){
   state.perfItems=_sanitizePerfItems(data.perfItems);
   state.reporters=_sanitizeReporters(data.reporters);
   state.avoidPairs=data.avoidPairs||[];
+  // 雲端沒有這欄（還沒更新的舊版裝置整份覆蓋掉）時保留本機的，下次存檔自動補回
+  if(typeof data.npSheet==='string') state.npSheet=data.npSheet;
   if(data.idCnt) _idCnt=data.idCnt;
   _lockedMonths.clear(); (data.lockedMonths||[]).forEach(k=>_lockedMonths.add(k));
   _completedMonths.clear(); (data.completedMonths||[]).forEach(k=>_completedMonths.add(k));
@@ -5925,7 +6239,7 @@ function applyCloudData(data){
   try{ localStorage.setItem(LS_KEY,JSON.stringify({
     doctors:state.doctors,schedule:state.schedule,preRequests:state.preRequests,
     holidays:[...state.holidays],lockedDays:[...state.lockedDays],lockedSlots:[...(state.lockedSlots||[])],year:state.year,month:state.month,
-    defaultSplit:state.defaultSplit,holidaySplit:state.holidaySplit,splitBalance:!!state.splitBalance,monthSplit:state.monthSplit||{},perfItems:state.perfItems||{},reporters:state.reporters||{},avoidPairs:state.avoidPairs||[],idCnt:_idCnt,
+    defaultSplit:state.defaultSplit,holidaySplit:state.holidaySplit,splitBalance:!!state.splitBalance,monthSplit:state.monthSplit||{},perfItems:state.perfItems||{},reporters:state.reporters||{},avoidPairs:state.avoidPairs||[],npSheet:state.npSheet||'',idCnt:_idCnt,
     lockedMonths:[..._lockedMonths],completedMonths:[..._completedMonths]
   }));}catch(e){}
 }
@@ -5935,7 +6249,7 @@ function _cloudPayload(){
   return {
     doctors:state.doctors,schedule:state.schedule,preRequests:state.preRequests,
     holidays:[...state.holidays],lockedDays:[...state.lockedDays],lockedSlots:[...(state.lockedSlots||[])],year:state.year,month:state.month,
-    defaultSplit:state.defaultSplit,holidaySplit:state.holidaySplit,splitBalance:!!state.splitBalance,monthSplit:state.monthSplit||{},perfItems:state.perfItems||{},reporters:state.reporters||{},avoidPairs:state.avoidPairs||[],
+    defaultSplit:state.defaultSplit,holidaySplit:state.holidaySplit,splitBalance:!!state.splitBalance,monthSplit:state.monthSplit||{},perfItems:state.perfItems||{},reporters:state.reporters||{},avoidPairs:state.avoidPairs||[],npSheet:state.npSheet||'',
     idCnt:_idCnt,lockedMonths:[..._lockedMonths],completedMonths:[..._completedMonths],_ts:Date.now(),_client:_clientId
   };
 }
@@ -6032,7 +6346,7 @@ function autoSave(){
   try{
     const data={doctors:state.doctors,schedule:state.schedule,preRequests:state.preRequests,
       holidays:[...state.holidays],lockedDays:[...state.lockedDays],lockedSlots:[...(state.lockedSlots||[])],year:state.year,month:state.month,
-      defaultSplit:state.defaultSplit,holidaySplit:state.holidaySplit,splitBalance:!!state.splitBalance,monthSplit:state.monthSplit||{},perfItems:state.perfItems||{},reporters:state.reporters||{},avoidPairs:state.avoidPairs||[],idCnt:_idCnt,
+      defaultSplit:state.defaultSplit,holidaySplit:state.holidaySplit,splitBalance:!!state.splitBalance,monthSplit:state.monthSplit||{},perfItems:state.perfItems||{},reporters:state.reporters||{},avoidPairs:state.avoidPairs||[],npSheet:state.npSheet||'',idCnt:_idCnt,
       lockedMonths:[..._lockedMonths],completedMonths:[..._completedMonths]};
     localStorage.setItem(LS_KEY,JSON.stringify(data));
     const ind=document.getElementById('_autosave_ind');
@@ -6060,6 +6374,7 @@ function autoLoad(){
     state.perfItems=_sanitizePerfItems(d.perfItems);
     state.reporters=_sanitizeReporters(d.reporters);
     state.avoidPairs=d.avoidPairs||[];
+    state.npSheet=typeof d.npSheet==='string'?d.npSheet:'';
     if(d.idCnt) _idCnt=d.idCnt;
     _lockedMonths.clear(); (d.lockedMonths||[]).forEach(k=>_lockedMonths.add(k));
     _completedMonths.clear(); (d.completedMonths||[]).forEach(k=>_completedMonths.add(k));
@@ -6070,7 +6385,7 @@ function autoLoad(){
 function saveData(){
   const data={doctors:state.doctors,schedule:state.schedule,preRequests:state.preRequests,
     holidays:[...state.holidays],lockedDays:[...state.lockedDays],lockedSlots:[...(state.lockedSlots||[])],year:state.year,month:state.month,
-    defaultSplit:state.defaultSplit,holidaySplit:state.holidaySplit,splitBalance:!!state.splitBalance,monthSplit:state.monthSplit||{},perfItems:state.perfItems||{},reporters:state.reporters||{},avoidPairs:state.avoidPairs||[],idCnt:_idCnt,
+    defaultSplit:state.defaultSplit,holidaySplit:state.holidaySplit,splitBalance:!!state.splitBalance,monthSplit:state.monthSplit||{},perfItems:state.perfItems||{},reporters:state.reporters||{},avoidPairs:state.avoidPairs||[],npSheet:state.npSheet||'',idCnt:_idCnt,
     lockedMonths:[..._lockedMonths],completedMonths:[..._completedMonths]};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const a=document.createElement('a');
@@ -6108,6 +6423,7 @@ function loadData(){
         state.perfItems=_sanitizePerfItems(d.perfItems);
         state.reporters=_sanitizeReporters(d.reporters);
         state.avoidPairs=d.avoidPairs||[];
+        if(typeof d.npSheet==='string') state.npSheet=d.npSheet;
         if(d.idCnt) _idCnt=d.idCnt;
         _lockedMonths.clear(); (d.lockedMonths||[]).forEach(k=>_lockedMonths.add(k));
         _completedMonths.clear(); (d.completedMonths||[]).forEach(k=>_completedMonths.add(k));
@@ -6231,7 +6547,7 @@ function generatePDF(){
   const DOW=['一','二','三','四','五','六','日'];
   const monthStr=`${y}年${m+1}月`;
 
-  // --- 排班表 (月曆格式) ---
+  // --- 醫師班表 (月曆格式) ---
   const _slotCfg=[
     {slot:'主白',label:'主',ts:'background:#fff8e1;color:#e65100;border:1px solid #ffcc02'},
     {slot:'早班',label:'早',ts:'background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7'},
