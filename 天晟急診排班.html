@@ -43,6 +43,10 @@ body.view-only.mobile-view #stats-toolbar{display:none !important;}
 body.board-mode #tab-stats{padding-bottom:100px;}
 /* iPhone 點選項時的灰色點擊閃光拿掉 */
 body.mobile-view{-webkit-tap-highlight-color:transparent;}
+/* 2026-12-19 主任回報：往上拉到底時分頁列和醫師選項中間多一小塊空白（#content 的上邊距 10px）。
+   App 裡拿掉上邊距，捲到頂和平常固定時長得一樣。統計／預假頁的內容自己留一點上邊距。 */
+body.view-only.mobile-view #content{padding-top:0;}
+body.view-only.mobile-view #tab-stats,body.view-only.mobile-view #tab-prereq{padding-top:10px;}
 body.board-mode #mobile-schedule{padding-bottom:100px;}
 /* 看板檢視時隱藏頂部月份切換與班別圖例（改用底部月份列） */
 body.mobile-view [data-board-hide]{display:none !important;}
