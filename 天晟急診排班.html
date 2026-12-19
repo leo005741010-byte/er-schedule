@@ -3738,7 +3738,10 @@ let _npBusy={}, _npErr={}, _npPeopleNow=[];
 try{ const raw=JSON.parse(localStorage.getItem(NP_LS_KEY)||'{}'); if(raw&&typeof raw==='object') _npData=raw; }catch(e){}
 
 function _npSheetId(){ return String(state.npSheet||'').trim(); }
-function _npIds(){ return _npSheetId().split(/[\s,]+/).filter(Boolean); }
+// 寫在程式裡的專師班表（2026-12-19 主任要求：所有人打開就看得到，不必各自設定）。新的年度加在最前面
+const NP_BUILTIN_SHEETS=['1MeVPDvAGYZlv1bsyf3cG6VrfUw8mTAWfgHxfh0GTT70'];   // 116年專師班表
+function _npIds(){ const own=_npSheetId().split(/[\s,]+/).filter(Boolean);
+  return NP_BUILTIN_SHEETS.filter(id=>!own.includes(id)).concat(own); }
 function _npKey(y,m){ return `${y}-${m}`; }
 function _npPaneOn(){ const p=document.getElementById('tab-np'); return !!p&&p.classList.contains('active'); }
 function _npPersist(){
@@ -3819,7 +3822,7 @@ function _npParse(rows,y,m){
   return {people,days};
 }
 function _npEnsure(y,m){
-  const sid=_npSheetId(); if(!sid) return;
+  const sid=_npIds().join(','); if(!sid) return;
   const k=_npKey(y,m), ent=_npData[k], err=_npErr[k], now=Date.now();
   if(_npBusy[k]) return;
   if(ent&&ent.sid===sid&&now-ent.at<NP_STALE_MS) return;
@@ -3858,7 +3861,7 @@ function toggleNpFilter(i){
 function setNpSheet(){
   if(blockIfViewOnly()) return;
   // 一年一份：貼新年度的網址會加在最前面，舊的保留（最多留 3 份）；要拿掉某份就把那段網址刪掉
-  const cur=_npIds();
+  const cur=_npSheetId().split(/[\s,]+/).filter(Boolean);   // 只列雲端設定的（程式內建的 NP_BUILTIN_SHEETS 一定會讀）
   const v=prompt('貼上專師班表 Google 試算表的網址。新年度的直接貼上，舊年度的會保留；'+
     '要拿掉某一份就把那段網址刪掉（全部清空＝不顯示專師班表）：',cur.map(id=>`https://docs.google.com/spreadsheets/d/${id}/edit`).join(' '));
   if(v===null) return;
@@ -3878,7 +3881,7 @@ function setNpSheet(){
 }
 function renderNP(){
   const legend=document.getElementById('np-legend'); if(!legend) return;
-  const y=state.year, m=state.month, k=_npKey(y,m), sid=_npSheetId();
+  const y=state.year, m=state.month, k=_npKey(y,m), sid=_npIds().join(',');
   _npEnsure(y,m);
   const ent=(_npData[k]&&_npData[k].sid===sid)?_npData[k]:null;
   const err=_npErr[k], busy=!!_npBusy[k];
