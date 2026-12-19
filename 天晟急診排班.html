@@ -317,7 +317,11 @@ body.mobile-view #header{z-index:880;}
 body.mobile-view #tabs{position:sticky;top:calc(var(--ms-banner-h,0px) + env(safe-area-inset-top));z-index:860;background:#fff;
   box-shadow:0 1px 5px rgba(0,0,0,.10);}
 body.mobile-view #tabs::before{content:'';position:absolute;left:0;right:0;bottom:100%;
-  height:env(safe-area-inset-top);background:#fff;}
+  height:calc(env(safe-area-inset-top) + 160px);background:#fff;}
+/* 2026-12-19 主任回報：捲到底再往回拉（iOS 橡皮筋回彈）時，分頁列被往下帶，上方露出一大塊空白。
+   關掉整頁回彈；舊版 iOS 不支援 overscroll-behavior 時，上面那條白底拉長到 160px，回彈時也蓋得住
+  （標題列 z-index 較高，平常會蓋在這段白底上面，看不到）。 */
+html.mobile-view-root,body.mobile-view{overscroll-behavior-y:none;}
 /* 有橫幅時安全區已由橫幅讓出，分頁列直接貼在橫幅下緣 */
 body.mobile-view.month-completed #tabs{top:var(--ms-banner-h,0px);}
 body.mobile-view.month-completed #tabs::before{display:none;}
@@ -329,7 +333,10 @@ body.mobile-view.month-completed #cal-header,body.mobile-view.month-completed #n
 /* 看板（唯讀）：醫師班表／專師班表／預假／統計四個分頁平分一排 */
 body.view-only.mobile-view #tabs{flex-wrap:nowrap;}
 body.view-only.mobile-view .tab{flex:1 1 0;min-width:0;text-align:center;padding:10px 2px;white-space:nowrap;font-size:clamp(11px,3.4vw,13px);}
-body.mobile-view #doc-legend{flex-wrap:wrap;gap:3px;padding:2px 0 4px;}
+body.mobile-view #doc-legend{flex-wrap:wrap;gap:3px;padding:2px 0 4px;margin-top:0;}
+/* 2026-12-19 主任回報：醫師班表的醫師選項上方比專師班表多一段空白。
+   看板模式下切割點／晨會報告那一排按鈕全部隱藏，但空的那排（加上 legend 的 margin-top）仍佔高度 → 整排拿掉，兩個分頁對齊 */
+body.view-only #cal-header>div:first-child{display:none !important;}
 /* 只調尺寸；選取狀態的框線/底色由 renderCalendar 的 inline style 控制，不覆蓋 */
 body.mobile-view .legend-item{font-size:12px;padding:5px 6px !important;border-radius:12px !important;}
 body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
@@ -3503,6 +3510,7 @@ function _syncScheduleViewMode(){
   const mob=document.getElementById('mobile-schedule');
   if(!grid||!mob) return;
   document.body.classList.toggle('mobile-view', _useMobileSchedule());
+  document.documentElement.classList.toggle('mobile-view-root', _useMobileSchedule());
   if(_useMobileSchedule()){
     grid.style.display='none';
     mob.style.display='block';
