@@ -285,22 +285,24 @@ body.mobile-view #header #btn-view-toggle{position:absolute;right:10px;bottom:7p
 .stats-wrap{overflow-x:auto;}
 #stats-mobile{display:none;}
 body.mobile-view .stats-wrap{display:none;}
-body.mobile-view #stats-mobile{display:flex;flex-direction:column;gap:8px;}
-.sm-card{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.1);padding:10px 12px;}
+/* 2026-12-19 主任要求：一個畫面看完所有醫師 → 左右兩欄的小卡；倍率與平／假日顏色只在最上面說明一次 */
+body.mobile-view #stats-mobile{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.sm-legend{grid-column:1/-1;display:flex;flex-wrap:nowrap;gap:8px;font-size:10px;white-space:nowrap;overflow:hidden;color:#667;padding:0 2px;}
+.sm-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;vertical-align:-1px;margin-right:3px;}
+.sm-card{background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.1);padding:4px 6px;min-width:0;}
 .sm-card.tot{background:#f0fdf4;border:1px solid #b7dfc3;}
-.sm-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px;}
-.sm-name{font-size:15px;font-weight:700;white-space:nowrap;}
-.sm-name .color-dot{width:10px;height:10px;vertical-align:middle;margin-right:5px;}
-.sm-sum{font-size:12px;color:#555;white-space:nowrap;}
-.sm-sum b{font-size:15px;color:#1a4a7a;}
-.sm-grid{display:grid;grid-template-columns:auto 1fr 1fr;border-radius:6px;overflow:hidden;font-size:12.5px;text-align:center;}
-.sm-grid>div{padding:4px 4px;}
-.sm-grid .h{font-size:11px;color:#666;background:#f3f4f6;}
-.sm-grid .z{text-align:left;padding-left:8px;font-size:11.5px;color:#444;background:#f3f4f6;white-space:nowrap;}
+.sm-top{display:flex;align-items:baseline;justify-content:space-between;gap:4px;margin-bottom:2px;}
+.sm-name{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+.sm-name .color-dot{width:8px;height:8px;vertical-align:1px;margin-right:3px;}
+.sm-sum{font-size:10px;color:#666;white-space:nowrap;text-align:right;line-height:1.25;}
+.sm-sum b{font-size:12.5px;color:#1a4a7a;}
+.sm-grid{display:grid;grid-template-columns:auto 1fr 1fr;border-radius:4px;overflow:hidden;font-size:11.5px;text-align:center;line-height:1.2;}
+.sm-grid>div{padding:1px 2px;}
+.sm-grid .z{text-align:left;padding-left:4px;font-size:10px;color:#556;background:#f3f4f6;white-space:nowrap;}
 .sm-grid .w{background:#dbeafe;} .sm-grid .d{background:#fef9c3;}
-.sm-grid .r{font-size:10px;color:#888;margin-left:3px;}
-.sm-foot{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:12px;color:#555;}
+.sm-foot{display:flex;justify-content:space-between;gap:2px;margin-top:2px;font-size:10.5px;color:#666;white-space:nowrap;}
 .sm-foot b{color:#333;}
+.sm-extra{font-size:10px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 #stats-table{width:100%;border-collapse:collapse;background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.1);min-width:900px;font-size:11px;}
 #stats-table th{background:#1a4a7a;color:#fff;padding:6px 8px;text-align:center;white-space:nowrap;}
 #stats-table th.sub-hd{background:#2980b9;}
@@ -5402,22 +5404,21 @@ function renderStats(){
   // 手機卡片：時段×平假日的小表＋總時數／總點值＋班數等
   const smV=v=>v?v:'–';
   const smGrid=(a,b,c,d,e,f)=>`<div class="sm-grid">
-      <div class="h"></div><div class="h">平日H</div><div class="h">假日H</div>
-      <div class="z">08–16</div><div class="w">${smV(a)}<span class="r">×1</span></div><div class="d">${smV(b)}<span class="r">×1.2</span></div>
-      <div class="z">16–02</div><div class="w">${smV(c)}<span class="r">×1.2</span></div><div class="d">${smV(d)}<span class="r">×1.4</span></div>
-      <div class="z">02–08</div><div class="w">${smV(e)}<span class="r">×1.6</span></div><div class="d">${smV(f)}<span class="r">×1.8</span></div>
+      <div class="z">08–16</div><div class="w">${smV(a)}</div><div class="d">${smV(b)}</div>
+      <div class="z">16–02</div><div class="w">${smV(c)}</div><div class="d">${smV(d)}</div>
+      <div class="z">02–08</div><div class="w">${smV(e)}</div><div class="d">${smV(f)}</div>
     </div>`;
   const mCards=[];
   const rows=statsDocsOrdered().map(doc=>{
     const s=st[doc.id];
     const totalH=s.w816+s.h816+s.w1602+s.h1602+s.w028+s.h028;
+    const ex=[showIcu&&s.icuPts?`<span style="color:#00838f">ICU ${s.icuPts}</span>`:'', s.perfPts?`<span style="color:#6a1b9a">績效 ${Math.round(s.perfPts*10)/10}</span>`:''].filter(Boolean).join('　');
     mCards.push(`<div class="sm-card">
       <div class="sm-top"><span class="sm-name"><span class="color-dot" style="background:${doc.color}"></span>${doc.name}</span>
-        <span class="sm-sum"><b>${totalH}</b> 小時　<b>${s.pts.toFixed(1)}</b> 點</span></div>
+        <span class="sm-sum"><b>${totalH}</b>h　<b>${s.pts.toFixed(1)}</b>點</span></div>
       ${smGrid(s.w816,s.h816,s.w1602,s.h1602,s.w028,s.h028)}
-      <div class="sm-foot"><span>班數 <b>${s.cnt}</b></span><span>轉班 <b>${s.shifts}</b></span><span>最長連班 <b>${s.consecMax}天</b></span>${
-        showIcu&&s.icuPts?`<span style="color:#00838f">ICU點值 <b>${s.icuPts}</b></span>`:''}${
-        s.perfPts?`<span style="color:#6a1b9a">績效點值 <b>${Math.round(s.perfPts*10)/10}</b></span>`:''}</div>
+      <div class="sm-foot"><span>班 <b>${s.cnt}</b></span><span>轉班 <b>${s.shifts}</b></span><span>連班 <b>${s.consecMax}</b>天</span></div>
+      ${ex?`<div class="sm-extra">${ex}</div>`:''}
     </div>`);
     totW816+=s.w816; totH816+=s.h816; totW1602+=s.w1602; totH1602+=s.h1602;
     totW028+=s.w028; totH028+=s.h028; totPts+=s.pts; totIcuPts+=s.icuPts; totPerfPts+=s.perfPts;
@@ -5449,11 +5450,12 @@ function renderStats(){
   </tr>`;
   document.getElementById('stats-tbody').innerHTML=rows.join('')+totRow;
   { const sm=document.getElementById('stats-mobile');
-    if(sm) sm.innerHTML=mCards.join('')+`<div class="sm-card tot">
-      <div class="sm-top"><span class="sm-name">📊 當月合計</span>
-        <span class="sm-sum"><b>${totH}</b> 小時　<b>${totPts.toFixed(1)}</b> 點</span></div>
+    if(sm) sm.innerHTML=`<div class="sm-legend"><span><i style="background:#dbeafe"></i>平日時數</span><span><i style="background:#fef9c3"></i>假日時數</span>
+        <span>點值 ×1/1.2・×1.2/1.4・×1.6/1.8</span></div>`+mCards.join('')+`<div class="sm-card tot">
+      <div class="sm-top"><span class="sm-name">📊 合計</span>
+        <span class="sm-sum"><b>${totH}</b>h　<b>${totPts.toFixed(1)}</b>點</span></div>
       ${smGrid(totW816,totH816,totW1602,totH1602,totW028,totH028)}
-      ${(showIcu&&totIcuPts)||totPerfPts?`<div class="sm-foot">${showIcu&&totIcuPts?`<span style="color:#00838f">ICU點值 <b>${totIcuPts}</b></span>`:''}${totPerfPts?`<span style="color:#6a1b9a">績效點值 <b>${Math.round(totPerfPts*10)/10}</b></span>`:''}</div>`:''}
+      ${(showIcu&&totIcuPts)||totPerfPts?`<div class="sm-extra">${showIcu&&totIcuPts?`<span style="color:#00838f">ICU ${totIcuPts}</span>　`:''}${totPerfPts?`<span style="color:#6a1b9a">績效 ${Math.round(totPerfPts*10)/10}</span>`:''}</div>`:''}
     </div>`; }
 
   const fullDocs=state.doctors.filter(d=>d.type==='full');
