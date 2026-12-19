@@ -3778,7 +3778,9 @@ function renderMobileSchedule(){
   if(filt&&shown===0) html+=`<div class="ms-none">${filtName} 本月尚無排班</div>`;
   wrap.innerHTML=html;
   _msPadForStickyHeader(); // 先補足高度，sticky 位置才不會因內容多寡而忽上忽下
-  if(_msWantScroll){ _msWantScroll=false; requestAnimationFrame(()=>_msScrollToToday()); }
+  // 2026-12-19 主任回報：切換「全部／個別醫師」畫面會閃一下。原本等下一個畫格（requestAnimationFrame）才捲，
+  // iPhone 會先畫出「新內容＋舊捲動位置」（內容變短時還會先被夾到頁首）再跳到今天。改成換完內容立刻同步捲好，同一次畫面更新完成。
+  if(_msWantScroll){ _msWantScroll=false; _msScrollToToday(); }
 }
 
 // ============================================================
@@ -4005,7 +4007,7 @@ function renderNP(){
     }
     wrap.innerHTML=html+foot;
     _msPadForStickyHeader('np-mobile');
-    if(_npWantScroll&&ok){ _npWantScroll=false; requestAnimationFrame(()=>_msScrollToToday('np-mobile','np-header')); }
+    if(_npWantScroll&&ok){ _npWantScroll=false; _msScrollToToday('np-mobile','np-header'); }   // 同步捲，避免閃一下（同醫師班表）
   } else {
     // 電腦：月曆格（日一二三四五六，與醫師班表同版面），白班在上、夜班在下
     const grid=document.getElementById('np-grid');
@@ -6120,7 +6122,7 @@ function switchTab(name){
   if(name==='np'){ _npWantScroll=true; renderNP(); }
   if(name==='schedule'&&document.body.classList.contains('mobile-view')){
     _msPadForStickyHeader();
-    requestAnimationFrame(()=>_msScrollToToday());   // 2026-12-19：從別的分頁切回醫師班表也停在今天
+    _msScrollToToday();   // 同步捲，避免閃一下。2026-12-19：從別的分頁切回醫師班表也停在今天
   }
   _updateMonthBar();
 }
