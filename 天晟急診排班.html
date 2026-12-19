@@ -6151,7 +6151,8 @@ function switchTab(name){
   const _pane=document.getElementById('tab-'+name);
   if(_pane) _pane.classList.add('active');
   if(name==='doctors'){renderDoctorTable();}
-  if(name==='prereq'){_prListYear=state.year;_prListMonth=state.month;prCal.year=state.year;prCal.month=state.month;renderPRTab();}
+  if(name==='prereq'){_prListYear=state.year;_prListMonth=state.month;prCal.year=state.year;prCal.month=state.month;renderPRTab();
+    _msSettleSeq++; window.scrollTo(0,0); requestAnimationFrame(()=>window.scrollTo(0,0));}   // 2026-12-19 主任要求：點進預假/預班從最上面開始（同統計報表）
   if(name==='stats'){_statsYear=state.year;_statsMonth=state.month;renderStats();
     _msSettleSeq++;   // 停掉醫師班表「對齊今天」的補捲，免得把統計頁拉下去
     window.scrollTo(0,0);   // 2026-12-19 主任要求：點進統計報表從最上面開始看
