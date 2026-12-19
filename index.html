@@ -334,14 +334,14 @@ body.mobile-view #stats-mobile{display:grid;grid-template-columns:1fr 1fr;gap:5p
    今天的卡片停在它們「下方」，而不是整頁置頂被 iPhone 動態島吃掉。
    --ms-tabs-h 由 _syncScheduleViewMode() 依實際分頁列高度寫入。 */
 /* 「完成本月」唯讀狀態的常駐提示：事前告知，不必等按下去被擋才知道 */
-#lock-banner{display:none;background:#b3261e;color:#fff;font-size:12.5px;font-weight:700;
-  padding:8px 16px;text-align:center;line-height:1.5;cursor:pointer;letter-spacing:.3px;}
+#lock-banner{display:none;background:#b3261e;color:#fff;font-size:11.5px;font-weight:700;
+  padding:3px 12px;text-align:center;line-height:1.5;cursor:pointer;letter-spacing:.3px;}
 #lock-banner:hover{background:#c62f27;}
 #lock-banner u{text-underline-offset:2px;}
 body.month-completed #lock-banner{display:block;}
 /* 看板模式：橫幅也要固定在最上方，否則捲動後就看不到了 */
 body.mobile-view #lock-banner{position:sticky;top:0;z-index:870;
-  padding-top:calc(8px + env(safe-area-inset-top));cursor:default;}
+  padding-top:calc(3px + env(safe-area-inset-top));cursor:default;}   /* 2026-12-19 主任：紅色橫幅改小、只寫「本月已完成」 */
 /* 看板模式為唯讀，無法在此取消完成 → 隱藏「點此…」提示 */
 body.mobile-view #lock-banner u{display:none;}
 /* 分頁列固定時停在瀏海／動態島「下方」，瀏海那一條用分頁列往上延伸的白底（::before）蓋住。
@@ -485,7 +485,7 @@ body.board-mode #np-mobile{padding-bottom:100px;}
 </div>
 
 <div id="lock-banner" onclick="_lockBannerClick()" title="點擊輸入管理密碼以取消完成，即可恢復編輯">
-  🔒 本月已完成（唯讀）－ 自動排班／清空／改班／預假都會被擋下。<u>點此輸入密碼取消完成</u>
+  🔒 本月已完成 <u>點此輸入密碼取消完成</u>
 </div>
 
 <div id="tabs">
