@@ -332,6 +332,15 @@ body.mobile-view #lock-banner u{display:none;}
    標題列和分頁列中間的一大塊空白。::before 不佔版面，標題列（z-index 較高）蓋在它上面，
    標題列捲走後它才露出來遮住狀態列。 */
 body.mobile-view #header{z-index:880;}
+/* 2026-12-19 主任要求：App（看板唯讀）不要上方藍色標題列佔空間。
+   標題列只留瀏海／動態島那段高度（白底），內容全藏；有唯讀紅色橫幅時安全區由橫幅讓出，標題列整個拿掉。
+  「🖥 完整版」按鈕移到底部月份選擇面板。 */
+body.view-only.mobile-view #header{background:#fff;padding:0;padding-top:env(safe-area-inset-top);min-height:0;}
+body.view-only.mobile-view #header>*{display:none !important;}
+body.view-only.mobile-view.month-completed #header{display:none;}
+.ms-mp-full{display:none;width:100%;margin:8px 0 0;padding:12px;border:1px solid #26a69a;border-radius:10px;
+  background:#e0f2f1;font-size:15px;font-weight:700;color:#00695c;cursor:pointer;}
+body.view-only .ms-mp-full{display:block;}
 body.mobile-view #tabs{position:sticky;top:calc(var(--ms-banner-h,0px) + env(safe-area-inset-top));z-index:860;background:#fff;
   box-shadow:0 1px 5px rgba(0,0,0,.10);}
 body.mobile-view #tabs::before{content:'';position:absolute;left:0;right:0;bottom:100%;
@@ -1152,6 +1161,7 @@ body.board-mode #np-mobile{padding-bottom:100px;}
     <button onclick="_msMpYear(1)">&#9654;</button>
   </div>
   <div class="ms-mp-grid" id="ms-mp-grid"></div>
+  <button class="ms-mp-full" onclick="_closeMsMonthPicker();toggleViewMode()">🖥 切換到完整版</button>
   <button class="ms-mp-close" onclick="toggleMsMonthPicker()">取消</button>
 </div>
 
@@ -3676,7 +3686,10 @@ function _msSettleToday(wrapId,chId,date){
     const ch=document.getElementById(chId||'cal-header'), tb=document.getElementById('tabs');
     const stickBottom=ch?ch.getBoundingClientRect().bottom:(tb?tb.getBoundingClientRect().bottom:0);
     const diff=card.getBoundingClientRect().top-(stickBottom+6);
-    if(Math.abs(diff)>1){ _msPadForStickyHeader(wrapId); window.scrollTo(0,Math.max(0,Math.round(window.pageYOffset+diff))); }
+    // 2026-12-19：只篩出一兩個班時，今天的卡片本來就在最上面，往上補捲會把標題列拉回來、
+    // 分頁列和醫師選項就掉下去。補捲不得低於「兩排 sticky 咬合」的位置。
+    const want=Math.max(_msMinScroll(),Math.round(window.pageYOffset+diff));
+    if(Math.abs(diff)>1&&Math.abs(want-window.pageYOffset)>1){ _msPadForStickyHeader(wrapId); window.scrollTo(0,want); }
     lastY=window.pageYOffset;
   };
   [50,200,500,1000,1800,3000].forEach(t=>setTimeout(fix,t));
