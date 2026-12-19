@@ -6050,7 +6050,10 @@ function switchTab(name){
   if(name==='stats'){_statsYear=state.year;_statsMonth=state.month;renderStats();}
   if(name==='personal') renderPersonalTab();
   if(name==='np'){ _npWantScroll=true; renderNP(); }
-  if(name==='schedule'&&document.body.classList.contains('mobile-view')) _msPadForStickyHeader();
+  if(name==='schedule'&&document.body.classList.contains('mobile-view')){
+    _msPadForStickyHeader();
+    requestAnimationFrame(()=>_msScrollToToday());   // 2026-12-19：從別的分頁切回醫師班表也停在今天
+  }
   _updateMonthBar();
 }
 function finishAutoSchedule(){
