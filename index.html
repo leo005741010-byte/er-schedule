@@ -3421,9 +3421,9 @@ function renderCalendar(){
 
   document.getElementById('doc-legend').innerHTML=
     `<span class="legend-item" onclick="toggleDocFilter(null)" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${!_filterDocId?'#1a4a7a':'#ccc'};background:${!_filterDocId?'#e8f0fb':'transparent'};color:${!_filterDocId?'#1a4a7a':'#999'};font-weight:${!_filterDocId?'700':'400'}">全部</span>`+
-    docsOrdered().map(d=>{
+    docsOrdered().filter(d=>!_docRetired(d)||d.id===_filterDocId).map(d=>{
       const sel=(_filterDocId===d.id);
-      return `<span class="legend-item" onclick="toggleDocFilter('${d.id}')" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${sel?d.color:'transparent'};background:${sel?d.color+'28':'transparent'};font-weight:${sel?'700':'400'}"><span class="color-dot" style="background:${d.color}"></span>${d.name}${d.type==='part'?'(兼)':''}</span>`;
+      return `<span class="legend-item" onclick="toggleDocFilter('${d.id}')" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${sel?d.color:'transparent'};background:${sel?d.color+'28':'transparent'};font-weight:${sel?'700':'400'}"><span class="color-dot" style="background:${d.color}"></span>${d.name}</span>`;
     }).join('');
 
   const grid=document.getElementById('calendar-grid');
@@ -4107,7 +4107,7 @@ function _renderDayDraft(){
     const pts=ct?calcCustomPoints(ct,dateStr):calcSlotPoints(slot,sp,dateStr);
     const docId=ds[slot];
     const opts=`<option value=""${!docId?' selected':''}>-- 空缺 --</option>`+
-      docsOrdered().map(doc=>`<option value="${doc.id}"${doc.id===docId?' selected':''}>${doc.name}${doc.type==='part'?'(兼)':''}</option>`).join('');
+      docsOrdered().filter(doc=>!_docRetired(doc)||doc.id===docId).map(doc=>`<option value="${doc.id}"${doc.id===docId?' selected':''}>${doc.name}</option>`).join('');
     const slotLk=ds.lockedSlots&&ds.lockedSlots.has(slot);
     // 2026-08-25 使用者要求：不顯示班別欄與色塊，也不因自訂時間而變色，只留時間本身
     html+=`<tr>
@@ -4132,7 +4132,7 @@ function _renderDayDraft(){
       const exPts=ex.timeRange?calcCustomPoints(ex.timeRange,dateStr):0;
       const kindOpts=EXTRA_KINDS.map(k=>`<option value="${k.v}"${(ex.kind||'')===k.v?' selected':''}>${k.name}</option>`).join('');
       const exOpts=`<option value=""${!ex.docId?' selected':''}>-- 選醫師 --</option>`+
-        docsOrdered().map(doc=>`<option value="${doc.id}"${doc.id===ex.docId?' selected':''}>${doc.name}${doc.type==='part'?'(兼)':''}</option>`).join('');
+        docsOrdered().filter(doc=>!_docRetired(doc)||doc.id===ex.docId).map(doc=>`<option value="${doc.id}"${doc.id===ex.docId?' selected':''}>${doc.name}</option>`).join('');
       html+=`<tr>
         <td><select id="ek-${ex.id}" style="padding:3px 5px;font-size:12px;border:1px solid ${exIsSpecial?'#00838f':'#ddd'};border-radius:3px;color:${exIsSpecial?'#00838f':'#555'};font-weight:${exIsSpecial?'700':'400'}" onchange="_draftExtraKind('${ex.id}',this.value)">${kindOpts}</select></td>
         <td><input id="eti-${ex.id}" type="text" value="${ex.timeRange||''}" placeholder="08-16" style="width:68px;font-size:11px;padding:2px 5px;border:1px solid #ddd;border-radius:3px" onblur="_draftExtraTime('${ex.id}',this.value)"></td>
@@ -4751,7 +4751,7 @@ function renderPRTab(){
   if(list){
     const itemStyle='padding:7px 12px;cursor:pointer;font-size:12px;white-space:nowrap;';
     list.innerHTML=`<div onclick="_selectPRDoc('','── 請先選擇醫師 ──')" style="${itemStyle}color:#999" onmouseover="this.style.background='#f0f4f8'" onmouseout="this.style.background=''">── 請先選擇醫師 ──</div>`+
-      docsOrdered().map(d=>`<div onclick="_selectPRDoc('${d.id}','${d.name}')" style="${itemStyle}" onmouseover="this.style.background='#e3f2fd'" onmouseout="this.style.background=''">${d.name}${d.type==='part'?'(兼)':''}</div>`).join('');
+      docsOrdered().filter(d=>!_docRetired(d)).map(d=>`<div onclick="_selectPRDoc('${d.id}','${d.name}')" style="${itemStyle}" onmouseover="this.style.background='#e3f2fd'" onmouseout="this.style.background=''">${d.name}</div>`).join('');
   }
   // 重置選擇
   document.getElementById('pr-doc').value='';
@@ -5099,7 +5099,7 @@ function _renderPerfDraft(){
         const on=(it.docs||[]).indexOf(d.id)>=0;
         return `<label style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;margin:0 4px 4px 0;border:1px solid ${on?d.color:'#dde3ea'};border-radius:12px;background:${on?d.color+'22':'#fff'};font-size:12px;cursor:${_perfReadonly?'default':'pointer'};font-weight:${on?'700':'400'}">
           <input type="checkbox"${on?' checked':''}${ro} onchange="_perfToggleDoc('${it.id}','${d.id}',this.checked)" style="margin:0;cursor:${_perfReadonly?'default':'pointer'}">
-          <span class="color-dot" style="background:${d.color}"></span>${_escHtml(d.name)}${d.type==='part'?'(兼)':''}
+          <span class="color-dot" style="background:${d.color}"></span>${_escHtml(d.name)}
         </label>`;
       }).join('');
       return `<div style="border:1px solid #e3e8ef;border-radius:6px;padding:9px 10px;margin-bottom:8px;background:#fbfcfe">
@@ -5412,6 +5412,7 @@ function renderStats(){
   const rows=statsDocsOrdered().map(doc=>{
     const s=st[doc.id];
     const totalH=s.w816+s.h816+s.w1602+s.h1602+s.w028+s.h028;
+    if(_docRetired(doc)&&!totalH&&!s.cnt&&!s.icuPts&&!s.perfPts) return '';   // 已不來的醫師：當月沒班就不列
     const ex=[showIcu&&s.icuPts?`<span style="color:#00838f">ICU ${s.icuPts}</span>`:'', s.perfPts?`<span style="color:#6a1b9a">績效 ${Math.round(s.perfPts*10)/10}</span>`:''].filter(Boolean).join('　');
     mCards.push(`<div class="sm-card">
       <div class="sm-top"><span class="sm-name"><span class="color-dot" style="background:${doc.color}"></span>${doc.name}</span>
@@ -6030,6 +6031,11 @@ function pvRenderPRList(){
 // HELPERS
 // ============================================================
 function getDocName(id){const d=state.doctors.find(x=>x.id===id);return d?d.name:'未知';}
+// 2026-12-19 主任：范揚達已不再來急診 → 從醫師選項、預假選人、統計報表移除。
+// 只是「不顯示」，資料不刪：他過去月份的班次與薪資統計都還在（有班的月份統計仍會列出他）。
+// 之後要恢復，把名字從這個清單拿掉即可；要永久刪除請到「醫師管理」按刪除。
+const RETIRED_DOC_NAMES=['范揚達'];
+function _docRetired(d){ return !!d&&RETIRED_DOC_NAMES.includes(d.name); }
 // 顯示排序：兼任醫師一律排在最後（不更動實際資料順序）
 function docsOrdered(){
   return [...state.doctors].sort((a,b)=>((a.type==='part')?1:0)-((b.type==='part')?1:0));
