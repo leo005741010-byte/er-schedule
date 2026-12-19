@@ -836,7 +836,8 @@ body.board-mode #np-mobile{padding-bottom:100px;}
       <li>格子填 <strong>0820</strong>＝08:00-20:00、<strong>2008</strong>＝20:00-08:00，其他 4 碼（例 0816、2004）照起訖時間顯示；OFF、特、補8 等假別不顯示；姓名下面那一列（費4、晨會…）不讀。</li>
       <li>分頁上「年」「月」兩格要是正在看的年月才會顯示，否則出現「試算表還沒有○年○月的專師班表」（例：明年 1 月還沒排時，「1月」分頁仍是今年的）。</li>
       <li>點上方姓名只看那位專師的班，再點一次或點「全部」回到全部。</li>
-      <li>試算表網址在完整版按「🔗 專師試算表」貼上（換新的試算表也在這裡換），存在雲端、所有裝置共用。試算表要開「知道連結的人可以檢視」。</li>
+      <li>試算表網址在完整版按「🔗 專師試算表」貼上，存在雲端、所有裝置共用。試算表要開「知道連結的人可以檢視」。</li>
+      <li>一年一份試算表：新年度的網址在「🔗 專師試算表」貼上就會加進去，舊年度的保留（最多 3 份），看哪個月就自動用有那個月的那一份。</li>
     </ul>
   </div>
 
@@ -3721,6 +3722,8 @@ function renderMobileSchedule(){
 // 「年」那列的 1~31 是日期欄；格子 0820＝08:00-20:00、2008＝20:00-08:00（任何 4 碼都照起訖時間讀），
 // OFF／特／補8… 等假別不顯示；每人下面那一列（費4、晨會…）是備註，不讀。
 // 試算表 ID 存在雲端 state.npSheet（公開網頁檔裡不放資料來源網址），完整版「🔗 專師試算表」設定。
+// 一年一份試算表（2026-12-19 起）：npSheet 可放好幾個 ID（逗號分開，新的在前），
+// 看哪個月就依序找，第一份「年」「月」對得上的就用它——所以跨年時舊年度的月份照樣看得到。
 // 用 gviz JSONP 讀：不受跨網域限制，連 file:// 開的本機版也讀得到。
 // ⚠ gviz 會依「多數」猜欄位型別：B 欄因為有 2026、1 和備註列的 0，常被猜成數字欄，
 //   姓名就變成空白 → 這時把「年」「月」那幾列當表頭再讀一次，B 欄就是文字了。
@@ -3735,6 +3738,7 @@ let _npBusy={}, _npErr={}, _npPeopleNow=[];
 try{ const raw=JSON.parse(localStorage.getItem(NP_LS_KEY)||'{}'); if(raw&&typeof raw==='object') _npData=raw; }catch(e){}
 
 function _npSheetId(){ return String(state.npSheet||'').trim(); }
+function _npIds(){ return _npSheetId().split(/[\s,]+/).filter(Boolean); }
 function _npKey(y,m){ return `${y}-${m}`; }
 function _npPaneOn(){ const p=document.getElementById('tab-np'); return !!p&&p.classList.contains('active'); }
 function _npPersist(){
@@ -3821,12 +3825,17 @@ function _npEnsure(y,m){
   if(ent&&ent.sid===sid&&now-ent.at<NP_STALE_MS) return;
   if(err&&err.sid===sid&&now-err.at<NP_STALE_MS) return;
   _npBusy[k]=true;
-  _npFetchRows(sid,m).then(rows=>{
-    const parsed=_npParse(rows,y,m);
+  (async()=>{
+    let parsed=null, read=0, lastErr=null;
+    for(const id of _npIds()){   // 新的試算表在前；找到這個年月就停
+      try{ parsed=_npParse(await _npFetchRows(id,m),y,m); read++; }catch(e){ lastErr=e; continue; }
+      if(parsed) break;
+    }
+    if(!parsed&&!read) throw lastErr||new Error('error');   // 一份都讀不到才算讀取失敗
     _npData[k]=parsed?{sid,at:Date.now(),ok:true,people:parsed.people,days:parsed.days}:{sid,at:Date.now(),ok:false};
     delete _npErr[k];
     _npPersist();
-  }).catch(e=>{ _npErr[k]={sid,at:Date.now(),msg:(e&&e.message)||'error'}; })
+  })().catch(e=>{ _npErr[k]={sid,at:Date.now(),msg:(e&&e.message)||'error'}; })
   .finally(()=>{ delete _npBusy[k]; if(_npPaneOn()&&state.year===y&&state.month===m) renderNP(); });
 }
 function _npTime(s,e){ const f=h=>`${String(h%24).padStart(2,'0')}:00`; return `${f(s)}-${f(e)}`; }
@@ -3848,20 +3857,24 @@ function toggleNpFilter(i){
 }
 function setNpSheet(){
   if(blockIfViewOnly()) return;
-  const cur=_npSheetId();
-  const v=prompt('貼上專師班表 Google 試算表的網址（清空＝不顯示專師班表）：',cur?`https://docs.google.com/spreadsheets/d/${cur}/edit`:'');
+  // 一年一份：貼新年度的網址會加在最前面，舊的保留（最多留 3 份）；要拿掉某份就把那段網址刪掉
+  const cur=_npIds();
+  const v=prompt('貼上專師班表 Google 試算表的網址。新年度的直接貼上，舊年度的會保留；'+
+    '要拿掉某一份就把那段網址刪掉（全部清空＝不顯示專師班表）：',cur.map(id=>`https://docs.google.com/spreadsheets/d/${id}/edit`).join(' '));
   if(v===null) return;
   const t=v.trim();
-  let id='';
+  const ids=[];
   if(t){
-    const mm=t.match(/\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/)||t.match(/^([A-Za-z0-9_-]{20,})$/);
-    if(!mm){ showToast('❌ 這不是 Google 試算表的網址','warn'); return; }
-    id=mm[1];
+    const re=/\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})|(?:^|[\s,])([A-Za-z0-9_-]{25,})(?=$|[\s,])/g; let mm;
+    while((mm=re.exec(t))) { const id=mm[1]||mm[2]; if(!ids.includes(id)) ids.push(id); }
+    if(!ids.length){ showToast('❌ 這不是 Google 試算表的網址','warn'); return; }
   }
-  state.npSheet=id; _npErr={};
+  const added=ids.filter(id=>!cur.includes(id));
+  const list=added.concat(ids.filter(id=>cur.includes(id))).slice(0,3);   // 新貼的排最前面
+  state.npSheet=list.join(','); _npErr={};
   autoSave();
   renderNP();
-  showToast(id?'✅ 已設定專師班表試算表':'已移除專師班表試算表','ok');
+  showToast(!list.length?'已移除專師班表試算表':added.length?`✅ 已加入專師班表試算表（共 ${list.length} 份）`:`✅ 已更新專師班表試算表（共 ${list.length} 份）`,'ok');
 }
 function renderNP(){
   const legend=document.getElementById('np-legend'); if(!legend) return;
