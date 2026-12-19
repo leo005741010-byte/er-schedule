@@ -41,6 +41,12 @@ body.board-mode #ms-monthbar{display:flex;}
 /* 2026-12-19 主任要求：App 的統計報表不要上方月份／重新計算／匯出 CSV 那一塊，月份改用底部月份列（同醫師班表） */
 body.view-only.mobile-view #stats-toolbar{display:none !important;}
 body.board-mode #tab-stats{padding-bottom:100px;}
+/* 2026-12-19 主任要求：App 統計報表下方只留「楊天每位醫師時數」，點值說明／特殊項目說明／違規／提醒都不列 */
+body.view-only.mobile-view #stats-pt-note,body.view-only.mobile-view #stats-special,body.view-only.mobile-view #stats-violations{display:none !important;}
+#stats-yt-m{display:none;}
+body.view-only.mobile-view #stats-yt-m{display:block;margin-top:8px;background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.1);
+  padding:6px 10px;font-size:13px;color:#37474f;line-height:1.6;}
+body.view-only.mobile-view #stats-yt-m:empty{display:none;}
 /* iPhone 點選項時的灰色點擊閃光拿掉 */
 body.mobile-view{-webkit-tap-highlight-color:transparent;}
 /* 2026-12-19 主任回報：往上拉到底時分頁列和醫師選項中間多一小塊空白（#content 的上邊距 10px）。
@@ -689,7 +695,8 @@ body.board-mode #np-mobile{padding-bottom:100px;}
     </div>
     <!-- 手機：一位醫師一張卡，不必左右滑（2026-12-19 主任要求） -->
     <div id="stats-mobile"></div>
-    <div style="margin-top:8px;background:#f8fafc;border:1px solid #e3e8ef;border-radius:6px;padding:8px 12px;font-size:12px;color:#445">
+    <div id="stats-yt-m"></div>
+    <div id="stats-pt-note" style="margin-top:8px;background:#f8fafc;border:1px solid #e3e8ef;border-radius:6px;padding:8px 12px;font-size:12px;color:#445">
       <strong style="color:#1a4a7a">點值說明（每小時）：</strong>
       08-16 平日 <b>1</b> ／ 假日 <b>1.2</b>　｜　16-02 平日 <b>1.2</b> ／ 假日 <b>1.4</b>　｜　02-08 平日 <b>1.6</b> ／ 假日 <b>1.8</b>
       <div id="stats-icu-note" style="margin-top:4px;color:#00838f"><strong>ICU 加點：</strong>2026 年 10、11 月，額外班次類型選「ICU」者每班固定 <b>2 點</b>，列在「ICU點值」欄；ICU 時數不計入「急診總時數」，但點值<b>已含</b>在「總點值」內（匯出的醫師時數 CSV 亦同）。</div>
@@ -5667,6 +5674,11 @@ function renderSpecialTally(dates){
       t.byDoc[ex.docId].cnt++; t.byDoc[ex.docId].hrs+=h; t.byDoc[ex.docId].pts+=p;
     }
   }
+  // App 精簡版：只列楊天每位醫師時數
+  { const m=document.getElementById('stats-yt-m');
+    if(m){ const yt=tally.yangtian;
+      m.innerHTML=yt&&yt.cnt?`<strong style="color:#546e7a">楊天</strong>　`+
+        statsDocsOrdered().filter(d=>yt.byDoc[d.id]).map(d=>`${d.name} <b>${yt.byDoc[d.id].hrs}</b>h`).join('　'):''; } }
   const anyData=SPECIAL_KINDS.some(s=>tally[s.v].cnt>0);
   if(!anyData){ el.innerHTML=''; return; }
   const blocks=SPECIAL_KINDS.filter(s=>tally[s.v].cnt>0).map(s=>{
