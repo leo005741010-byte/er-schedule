@@ -3936,6 +3936,12 @@ function _npEnsure(y,m){
 }
 function _npTime(s,e){ const f=h=>`${String(h%24).padStart(2,'0')}:00`; return `${f(s)}-${f(e)}`; }
 function _npStamp(at){ const d=new Date(at),p=n=>String(n).padStart(2,'0'); return `${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+// 醫師班表那天的「📌 當日備註」也放在專師班表同一天的下面（2026-12-19 主任）；只看某位專師時不放（同醫師班表）
+function _npNoteHtml(d,mob){
+  const n=((state.schedule[d]||{}).note||'').trim(); if(!n||_npFilter) return '';
+  const t=n.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  return mob?`<div class="ms-note">📌 ${t}</div>`:`<div class="day-note-row" title="${t}">📌 ${t}</div>`;
+}
 function _npColor(pi){ return NP_COLORS[pi%NP_COLORS.length]; }
 // 某天的班：白班在前、內科在前
 function _npDayList(ent,day){
@@ -4026,7 +4032,7 @@ function renderNP(){
         const dow=getDOW(d), hol=isHoliday(d), isToday=d===todayStr;
         html+=`<div class="ms-card${hol?' hol':''}${isToday?' today':''}" data-date="${d}">
       <div class="ms-head"><span class="ms-date">${m+1}/${day}</span><span class="ms-dow${dow>=5||hol?' wk':''}">週${dowNames[dow]}${hol?'・假日':''}</span>${isToday?'<span class="ms-today-chip">今天</span>':''}</div>
-      ${body}
+      ${body}${_npNoteHtml(d,true)}
     </div>`;
       }
       if(_npFilter&&!shown) html+=`<div class="ms-none">${filtName} 本月沒有班</div>`;
@@ -4058,7 +4064,9 @@ function renderNP(){
           rows+=`<div class="shift-row"><span class="shift-doc" style="background:${x.c}18;border:1px solid ${x.c}60;color:${x.c};${dim?'opacity:0.12;':''}${hl?`box-shadow:0 0 0 2px ${x.c};`:''}"><span class="doc-name">${chip(dp)}${_escHtml(x.name)}</span><span class="doc-time">${x.time}</span></span></div>`;
         }
       }
-      html+=`<div class="cal-day${hol?' holiday':''}${isToday?' today':''}"><div class="day-header"><span class="day-num${dow>=5?' weekend-num':''}">${day}</span><div class="day-badges">${isToday?'<span class="badge-today">今天</span>':''}</div></div>${rows}</div>`;
+      // 假日標示跟醫師班表一樣：自訂假日標「假」、週末標星期（專師頁唯讀，不能在這裡設假日）
+      const hb=state.holidays.has(ds)?'<span class="badge-hol" style="cursor:default" title="假日">假</span>':(dow>=5?`<span style="font-size:9px;color:#c0392b">${['一','二','三','四','五','六','日'][dow]}</span>`:'');
+      html+=`<div class="cal-day${hol?' holiday':''}${isToday?' today':''}"><div class="day-header"><span class="day-num${dow>=5?' weekend-num':''}">${day}</span><div class="day-badges">${isToday?'<span class="badge-today">今天</span>':''}${hb}</div></div>${rows}${_npNoteHtml(ds,false)}</div>`;
     }
     grid.innerHTML=html+foot;
   }
