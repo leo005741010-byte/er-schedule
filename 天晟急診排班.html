@@ -38,6 +38,11 @@ body{font-family:'Microsoft JhengHei','微軟正黑體',Arial,sans-serif;backgro
 #ms-monthbar button:active{background:rgba(255,255,255,.36);}
 #ms-monthbar .mb-label{font-size:18px;font-weight:800;letter-spacing:1px;white-space:nowrap;}
 body.board-mode #ms-monthbar{display:flex;}
+/* 2026-12-19 主任要求：App 的統計報表不要上方月份／重新計算／匯出 CSV 那一塊，月份改用底部月份列（同醫師班表） */
+body.view-only.mobile-view #stats-toolbar{display:none !important;}
+body.board-mode #tab-stats{padding-bottom:100px;}
+/* iPhone 點選項時的灰色點擊閃光拿掉 */
+body.mobile-view{-webkit-tap-highlight-color:transparent;}
 body.board-mode #mobile-schedule{padding-bottom:100px;}
 /* 看板檢視時隱藏頂部月份切換與班別圖例（改用底部月份列） */
 body.mobile-view [data-board-hide]{display:none !important;}
@@ -628,7 +633,7 @@ body.board-mode #np-mobile{padding-bottom:100px;}
 
   <!-- ======= 統計報表 ======= -->
   <div id="tab-stats" class="tab-pane">
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
+    <div id="stats-toolbar" style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
       <strong>統計月份：</strong>
       <button onclick="changeStatsMonth(-1)" style="padding:4px 10px;border:1px solid #1a4a7a;border-radius:4px;background:#e8f0fb;color:#1a4a7a;cursor:pointer;font-size:13px;font-weight:700">&#9664;</button>
       <div style="position:relative;display:inline-block">
@@ -3558,7 +3563,7 @@ function _syncScheduleViewMode(){
 function _updateMonthBar(){
   const bar=document.getElementById('ms-monthbar'); if(!bar) return;
   const isOn=id=>{const p=document.getElementById(id); return !!p&&p.classList.contains('active');};
-  const show=_useMobileSchedule() && (isOn('tab-schedule')||isOn('tab-np'));
+  const show=_useMobileSchedule() && (isOn('tab-schedule')||isOn('tab-np')||(_viewOnly&&isOn('tab-stats')));
   document.body.classList.toggle('board-mode', show);
   const lbl=document.getElementById('ms-month-label');
   if(lbl) lbl.textContent=`${state.year}年${state.month+1}月`;
@@ -3625,14 +3630,20 @@ function _msMinScroll(){
 }
 function _msPadForStickyHeader(wrapId){
   const mob=document.getElementById(wrapId||'mobile-schedule'); if(!mob) return;
-  mob.style.minHeight='';
-  if(!document.body.classList.contains('mobile-view')) return;
+  if(!document.body.classList.contains('mobile-view')){ mob.style.minHeight=''; return; }
   const pane=mob.closest('.tab-pane');
   if(pane&&!pane.classList.contains('active')) return; // 分頁沒顯示時量不到高度
+  // 2026-12-19：不再先清掉 minHeight 再量（那一瞬間頁面變短，iPhone 會把捲動位置夾回頁首 → 閃一下）。
+  // 直接量「內容本身」的高度（最後一張卡的底），算出不靠 minHeight 時文件會有多高。
+  const cs=getComputedStyle(mob), last=mob.lastElementChild;
+  const natural=(last?(last.getBoundingClientRect().bottom+(parseFloat(getComputedStyle(last).marginBottom)||0)-mob.getBoundingClientRect().top):(parseFloat(cs.paddingTop)||0))
+    +(parseFloat(cs.paddingBottom)||0);
   // 用 body.scrollHeight 取真實內容高度；documentElement.scrollHeight 會被視窗高度墊底，
   // 內容比一頁短時永遠回傳視窗高，算出來的差額會不足。
-  const need=(window.innerHeight+_msMinScroll()+2)-document.body.scrollHeight;
-  if(need>0) mob.style.minHeight=(mob.offsetHeight+need)+'px';
+  const docNatural=document.body.scrollHeight-(mob.offsetHeight-natural);
+  const need=(window.innerHeight+_msMinScroll()+2)-docNatural;
+  const want=need>0?Math.ceil(natural+need)+'px':'';
+  if(mob.style.minHeight!==want) mob.style.minHeight=want;
 }
 function _msScrollToToday(wrapId,chId){
   const wrap=document.getElementById(wrapId||'mobile-schedule');
@@ -3776,6 +3787,8 @@ function renderMobileSchedule(){
     </div>`;
   }
   if(filt&&shown===0) html+=`<div class="ms-none">${filtName} 本月尚無排班</div>`;
+  // 換內容前先撐住目前高度，內容變短時頁面才不會瞬間縮短、捲動位置被夾回頁首（iPhone 會閃一下）
+  if(document.body.classList.contains('mobile-view')&&wrap.offsetParent) wrap.style.minHeight=wrap.offsetHeight+'px';
   wrap.innerHTML=html;
   _msPadForStickyHeader(); // 先補足高度，sticky 位置才不會因內容多寡而忽上忽下
   // 2026-12-19 主任回報：切換「全部／個別醫師」畫面會閃一下。原本等下一個畫格（requestAnimationFrame）才捲，
@@ -4005,6 +4018,7 @@ function renderNP(){
       }
       if(_npFilter&&!shown) html+=`<div class="ms-none">${filtName} 本月沒有班</div>`;
     }
+    if(wrap.offsetParent) wrap.style.minHeight=wrap.offsetHeight+'px';   // 同醫師班表：換內容前撐住高度，避免閃
     wrap.innerHTML=html+foot;
     _msPadForStickyHeader('np-mobile');
     if(_npWantScroll&&ok){ _npWantScroll=false; _msScrollToToday('np-mobile','np-header'); }   // 同步捲，避免閃一下（同醫師班表）
