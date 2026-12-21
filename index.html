@@ -4074,7 +4074,7 @@ function _npCloudPull(y,m){
     _npData[k]=Object.assign(d,{src:'cloud'});
     _npPersist();
     if(_npPaneOn()&&state.year===y&&state.month===m) renderNP();
-  }).catch(()=>{});
+  }).catch(e=>{ _npCloudAt[k+'_err']=(e&&e.code)||'err'; console.warn('npCloudPull',e); });
 }
 function _npCloudPush(k){
   const db=_npCloudDb(), ent=_npData[k]; if(!db||!ent||!ent.ok) return;
@@ -4148,7 +4148,7 @@ function renderNP(){
   let alert='';
   if(!sid) alert='<div class="np-alert">尚未設定專師班表試算表</div>';
   else if(!ent&&busy) alert='<div class="np-alert">專師班表讀取中…</div>';
-  else if(!ent&&err) alert='<div class="np-alert err">讀不到專師班表（請確認網路，或試算表是否開放「知道連結的人可以檢視」）</div>';
+  else if(!ent&&err) alert=`<div class="np-alert err">讀不到專師班表（請確認網路，或試算表是否開放「知道連結的人可以檢視」）<span style="opacity:.6;font-size:.85em">［${_escHtml(err.msg||'')}${_npCloudDb()?'':'・雲端未連'}］</span></div>`;
   else if(ent&&err) alert=`<div class="np-alert err">現在讀不到試算表，顯示 ${_npStamp(ent.at)} 讀到的班表</div>`;
   else if(ent&&ent.src==='cloud'&&busy) alert=`<div class="np-alert">先顯示雲端備份（${_npStamp(ent.at)}），正在讀最新的試算表…</div>`;
   else if(ent&&!ent.ok) alert=`<div class="np-alert">試算表還沒有 ${y}年${m+1}月 的專師班表</div>`;
