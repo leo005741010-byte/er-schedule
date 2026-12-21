@@ -3927,6 +3927,7 @@ function renderMobileSchedule(){
 // ⚠ gviz 會依「多數」猜欄位型別：B 欄因為有 2026、1 和備註列的 0，常被猜成數字欄，
 //   姓名就變成空白 → 這時把「年」「月」那幾列當表頭再讀一次，B 欄就是文字了。
 // ============================================================
+const NP_APP_VER='1221d';            // 版本代號：讀不到時顯示在紅框裡，方便確認手機是不是最新版
 const NP_LS_KEY='tienSheng_npSched';   // 只存解析後的班（姓名＋上班時間），讀不到時顯示上次讀到的
 const NP_STALE_MS=2*60*1000;           // 超過 2 分鐘再打開／切月就重新讀
 const NP_COLORS=['#d81b60','#8e24aa','#1e88e5','#00897b','#2e7d32','#ef6c00','#6d4c41','#3949ab','#9e9d24','#546e7a'];
@@ -4177,7 +4178,7 @@ function renderNP(){
   let alert='';
   if(!sid) alert='<div class="np-alert">尚未設定專師班表試算表</div>';
   else if(!ent&&busy) alert='<div class="np-alert">專師班表讀取中…</div>';
-  else if(!ent&&err) alert=`<div class="np-alert err">讀不到專師班表（請確認網路，或試算表是否開放「知道連結的人可以檢視」）<span style="opacity:.6;font-size:.85em">［${_escHtml(err.msg||'')}${_npCloudDb()?(_npCloudBlob[k]?'':'・雲端無備份'):'・雲端未連'}］</span></div>`;
+  else if(!ent&&err) alert=`<div class="np-alert err">讀不到專師班表（請確認網路，或試算表是否開放「知道連結的人可以檢視」）<span style="opacity:.6;font-size:.85em">［${NP_APP_VER}・${_escHtml(err.msg||'')}${_npCloudDb()?(_npCloudBlob[k]?'':'・雲端無備份'):'・雲端未連'}］</span></div>`;
   else if(ent&&err) alert=`<div class="np-alert err">現在讀不到試算表，顯示 ${_npStamp(ent.at)} 讀到的班表</div>`;
   else if(ent&&ent.src==='cloud'&&busy) alert=`<div class="np-alert">先顯示雲端備份（${_npStamp(ent.at)}），正在讀最新的試算表…</div>`;
   else if(ent&&!ent.ok) alert=`<div class="np-alert">試算表還沒有 ${y}年${m+1}月 的專師班表</div>`;

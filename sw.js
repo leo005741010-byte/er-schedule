@@ -1,5 +1,5 @@
 // 天晟急診班表 Service Worker
-const CACHE='er-sched-v3'; // v3: icon 移入 icons/ 子資料夾
+const CACHE='er-sched-v4'; // v4 (2026-12-21): HTML 一律繞過瀏覽器快取拿最新版
 const CORE=['./','./index.html','./manifest.json','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e=>{
@@ -23,7 +23,7 @@ self.addEventListener('fetch', e=>{
   // HTML 導覽：network-first（優先拿最新版），離線退回快取
   if(req.mode==='navigate' || (req.headers.get('accept')||'').includes('text/html')){
     e.respondWith(
-      fetch(req).then(res=>{
+      fetch(req.url,{cache:'no-store',credentials:'same-origin'}).catch(()=>fetch(req)).then(res=>{
         const copy=res.clone();
         caches.open(CACHE).then(c=>c.put(req,copy));
         return res;
