@@ -3635,7 +3635,7 @@ function _syncScheduleViewMode(){
     grid.style.display='grid';
     mob.style.display='none';
   }
-  if(_npPaneOn()) renderNP();
+  if(_npPaneOn()) renderNP(); else setTimeout(()=>{ try{ _npEnsure(state.year,state.month); }catch(e){} },0);   // 2026-12-21：沒在看專師頁也先在背景讀好，切過去就有
   _updateMonthBar();
 }
 
@@ -3935,6 +3935,10 @@ let _npWantScroll=false;
 let _npData={};          // 'YYYY-M'(月份 0-based) → {sid,at,ok,people:[{name,dept}],days:{日:[{p,s,e}]}}
 let _npBusy={}, _npErr={}, _npPeopleNow=[];
 try{ const raw=JSON.parse(localStorage.getItem(NP_LS_KEY)||'{}'); if(raw&&typeof raw==='object') _npData=raw; }catch(e){}
+// 2026-12-21 加速：記住每張分頁「月」那列在第幾列，第二次讀（B 欄當文字）可以跟第一次同時送出，不用等第一次回來
+const NP_HDR_KEY='tienSheng_npHdr';
+let _npHdr={};
+try{ const raw=JSON.parse(localStorage.getItem(NP_HDR_KEY)||'{}'); if(raw&&typeof raw==='object') _npHdr=raw; }catch(e){}
 
 function _npSheetId(){ return String(state.npSheet||'').trim(); }
 // 寫在程式裡的專師班表（2026-12-19 主任要求：所有人打開就看得到，不必各自設定）。新的年度加在最前面
@@ -3974,14 +3978,18 @@ function _npCellsOf(j){
   }));
 }
 async function _npFetchRows(sid,m){
-  const sheet=`${m+1}月`;
-  const j=await _npJsonp(sid,sheet,0);
+  const sheet=`${m+1}月`, hk=`${sid}|${m}`, h=_npHdr[hk];
+  const p0=_npJsonp(sid,sheet,0);
+  const p1=h?_npJsonp(sid,sheet,h).catch(()=>null):null;   // 上次記下的表頭列數：同時送出
+  const j=await p0;
   if(!j||j.status!=='ok'||!j.table) throw new Error('denied');
   const rows=_npCellsOf(j);
   const bType=((j.table.cols||[])[1]||{}).type;
   const mr=rows.findIndex(r=>r[0]==='月');
   if(bType&&bType!=='string'&&mr>=0){
-    const j2=await _npJsonp(sid,sheet,mr+1);
+    let j2=(h===mr+1)?await p1:null;
+    if(!(j2&&j2.status==='ok'&&j2.table)) j2=await _npJsonp(sid,sheet,mr+1);
+    if(h!==mr+1){ _npHdr[hk]=mr+1; try{ localStorage.setItem(NP_HDR_KEY,JSON.stringify(_npHdr)); }catch(e){} }
     if(j2&&j2.status==='ok'&&j2.table){
       _npCellsOf(j2).forEach((r,i)=>{ const t=rows[mr+1+i]; if(t&&r[0]===t[0]) t[1]=r[1]||''; });
     }
@@ -4029,8 +4037,12 @@ function _npEnsure(y,m){
   _npBusy[k]=true;
   (async()=>{
     let parsed=null, read=0, lastErr=null;
-    for(const id of _npIds()){   // 新的試算表在前；找到這個年月就停
-      try{ parsed=_npParse(await _npFetchRows(id,m),y,m); read++; }catch(e){ lastErr=e; continue; }
+    // 每份試算表同時讀（以前一份讀完才讀下一份）；仍依「新的在前」的順序取第一份對得上年月的
+    const jobs=_npIds().map(id=>_npFetchRows(id,m).then(rows=>({rows}),e=>({e})));
+    for(const job of jobs){
+      const r=await job;
+      if(r.e){ lastErr=r.e; continue; }
+      read++; parsed=_npParse(r.rows,y,m);
       if(parsed) break;
     }
     if(!parsed&&!read) throw lastErr||new Error('error');   // 一份都讀不到才算讀取失敗
@@ -4095,7 +4107,8 @@ function renderNP(){
   const legend=document.getElementById('np-legend'); if(!legend) return;
   const y=state.year, m=state.month, k=_npKey(y,m), sid=_npIds().join(',');
   _npEnsure(y,m);
-  const ent=(_npData[k]&&_npData[k].sid===sid)?_npData[k]:null;
+  // 2026-12-21：試算表清單變了（例：剛打開、雲端設定還沒回來）也先顯示上次讀到的，背景再更新，不卡在「讀取中」
+  const ent=(sid&&_npData[k])?_npData[k]:null;
   const err=_npErr[k], busy=!!_npBusy[k];
   let alert='';
   if(!sid) alert='<div class="np-alert">尚未設定專師班表試算表</div>';
