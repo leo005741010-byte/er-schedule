@@ -409,6 +409,17 @@ body.mobile-view #tabs,body.mobile-view #cal-header,body.mobile-view #np-header,
 body.mobile-view .tab,body.mobile-view .legend-item,body.mobile-view #ms-monthbar,body.mobile-view #ms-monthbar *{
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
 body.mobile-view .tab{transition:none;}
+/* 2026-12-21 主任的螢幕錄影：每按一次按鈕，上方「分頁列＋人名按鈕」整條消失約 2 個畫格（1/30 秒）再出現 → 閃一下；
+   底部的月份列（position:fixed）同一時間完全沒事。原因：iPhone 在程式捲動（捲到今天）時，position:sticky 的位置
+   會慢 1~2 格才跟上，那兩格它還在原本的位置（畫面外）。
+   App 看板模式裡這幾條本來就一直貼在上方，直接改成 fixed（跟月份列一樣），位置不再跟著捲動算；
+   原本它們在版面裡佔的高度，改由下面的內容區／分頁留同樣的空間，畫面位置一模一樣。 */
+body.view-only.board-mode #lock-banner{position:fixed;left:0;right:0;top:0;}
+body.view-only.board-mode #tabs{position:fixed;left:0;right:0;}
+body.view-only.board-mode #content{margin-top:calc(var(--ms-banner-h,0px) + var(--ms-tabs-h,44px));}
+body.view-only.board-mode #cal-header,body.view-only.board-mode #np-header{position:fixed;left:0;right:0;margin:0;}
+body.view-only.board-mode #tab-schedule{padding-top:calc(var(--ms-ch-h,0px) + 6px);}
+body.view-only.board-mode #tab-np{padding-top:calc(var(--ms-nph-h,0px) + 6px);}
 body.mobile-view #np-legend{gap:3px;padding:2px 0 4px;}
 /* 2026-12-21 主任：專師班表跟醫師班表同步縮短 —— 兩邊按鈕區用完全相同的尺寸（上面那行 padding 會蓋掉壓矮設定，這裡統一） */
 body.mobile-view #doc-legend,body.mobile-view #np-legend{flex:1 1 100%;min-width:0;margin:0;padding:0;gap:3px;row-gap:0;justify-content:space-evenly;}
@@ -3633,6 +3644,7 @@ function _updateMonthBar(){
   const bar=document.getElementById('ms-monthbar'); if(!bar) return;
   const isOn=id=>{const p=document.getElementById(id); return !!p&&p.classList.contains('active');};
   const show=_useMobileSchedule() && (isOn('tab-schedule')||isOn('tab-np')||(_viewOnly&&isOn('tab-stats')));
+  if(show&&!document.body.classList.contains('board-mode')) _syncStickyVars();   // 改成 fixed 之前先量好要留的空間
   document.body.classList.toggle('board-mode', show);
   const lbl=document.getElementById('ms-month-label');
   if(lbl) lbl.textContent=`${state.year}年${state.month+1}月`;
@@ -3679,8 +3691,19 @@ let _msWantScroll=false;
 // 看板模式 sticky 定位用的實測高度：唯讀橫幅（未顯示時為 0）與分頁列
 function _syncStickyVars(){
   const bn=document.getElementById('lock-banner'), tb=document.getElementById('tabs');
-  if(bn) document.body.style.setProperty('--ms-banner-h',(bn.offsetHeight||0)+'px');
-  if(tb) document.body.style.setProperty('--ms-tabs-h',tb.offsetHeight+'px');
+  const h=el=>el.getBoundingClientRect().height;   // 用實際高度（含小數），固定列和下面留的空間才會剛好接上
+  const set=(k,v)=>{ const s=v+'px'; if(document.body.style.getPropertyValue(k)!==s) document.body.style.setProperty(k,s); };
+  if(bn) set('--ms-banner-h',bn.offsetHeight?h(bn):0);
+  if(tb) set('--ms-tabs-h',h(tb));
+  // 看板模式上方的人名按鈕列改成 fixed（見 CSS），它原本佔的高度由分頁的 padding-top 讓出；分頁沒顯示時量不到，沿用上次的值
+  const ch=document.getElementById('cal-header'), nh=document.getElementById('np-header');
+  if(ch&&ch.offsetHeight) set('--ms-ch-h',h(ch));
+  if(nh&&nh.offsetHeight) set('--ms-nph-h',h(nh));
+}
+// 人名按鈕換行、字型載入、轉向等造成高度改變時也要跟上（同步呼叫之外的保險）
+if(window.ResizeObserver){
+  const _stickyRO=new ResizeObserver(()=>_syncStickyVars());
+  window.addEventListener('DOMContentLoaded',()=>['lock-banner','tabs','cal-header','np-header'].forEach(id=>{ const el=document.getElementById(id); if(el) _stickyRO.observe(el); }));
 }
 
 // 讓「分頁列＋醫師選項」兩排 sticky 完全咬合所需的捲動量
@@ -3730,6 +3753,7 @@ function _msScrollToToday(wrapId,chId){
   const wrap=document.getElementById(wrapId||'mobile-schedule');
   if(!wrap||wrap.style.display==='none'||!wrap.offsetParent) return;
   // 橫幅可能在渲染後才出現/消失（切月時），先依「現在的」版面重算可捲動高度
+  _syncStickyVars();
   _msPadForStickyHeader(wrapId);
   const tb=document.getElementById('tabs');
   const ch=document.getElementById(chId||'cal-header');
@@ -4087,6 +4111,7 @@ function renderNP(){
       const p=people[i], sel=_npFilter===p.name, c=_npColor(i);
       return (k===4?'<span class="legend-break"></span>':'')+`<span class="legend-item" onclick="toggleNpFilter(${i})" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${sel?c:'transparent'};background:${sel?c+'28':'transparent'};font-weight:${sel?'700':'400'}"><span class="color-dot" style="background:${c}"></span>${_escHtml(p.name)}</span>`;
     }).join('')):'');
+  if(document.body.classList.contains('mobile-view')) _syncStickyVars();   // 人名列高度可能變了（第一次讀到、換月）
   const footTxt=ent?`專師班表 ${_npStamp(ent.at)} 更新`:'';
   const foot=footTxt?`<div class="np-foot">${footTxt}</div>`:'';
   const depts=['內','外'].filter(dp=>people.some(p=>p.dept===dp)); // 當月沒有外科（或內科）專師就不畫那一排
