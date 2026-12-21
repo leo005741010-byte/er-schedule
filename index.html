@@ -386,6 +386,9 @@ body.mobile-view .legend-item{font-size:12px;padding:5px 6px !important;border-r
 body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
 /* ===== 專師班表（唯讀，讀 Google 試算表） ===== */
 #np-header{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;font-size:12px;}
+/* 2026-12-21 主任：手機上醫師 4+5、專師 4+4 分兩排 */
+.legend-break{display:none;}
+body.mobile-view .legend-break{display:block;flex-basis:100%;height:0;}
 #np-legend{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0;}
 body.mobile-view #np-legend{gap:3px;padding:2px 0 4px;}
 #np-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;}
@@ -3428,9 +3431,9 @@ function renderCalendar(){
 
   document.getElementById('doc-legend').innerHTML=
     `<span class="legend-item" onclick="toggleDocFilter(null)" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${!_filterDocId?'#1a4a7a':'#ccc'};background:${!_filterDocId?'#e8f0fb':'transparent'};color:${!_filterDocId?'#1a4a7a':'#999'};font-weight:${!_filterDocId?'700':'400'}">全部</span>`+
-    docsOrdered().filter(d=>!_docRetired(d)||d.id===_filterDocId).map(d=>{
+    docsOrdered().filter(d=>!_docRetired(d)||d.id===_filterDocId).map((d,i)=>{
       const sel=(_filterDocId===d.id);
-      return `<span class="legend-item" onclick="toggleDocFilter('${d.id}')" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${sel?d.color:'transparent'};background:${sel?d.color+'28':'transparent'};font-weight:${sel?'700':'400'}"><span class="color-dot" style="background:${d.color}"></span>${d.name}</span>`;
+      return (i===4?'<span class="legend-break"></span>':'')+`<span class="legend-item" onclick="toggleDocFilter('${d.id}')" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${sel?d.color:'transparent'};background:${sel?d.color+'28':'transparent'};font-weight:${sel?'700':'400'}"><span class="color-dot" style="background:${d.color}"></span>${d.name}</span>`;
     }).join('');
 
   const grid=document.getElementById('calendar-grid');
@@ -3734,7 +3737,7 @@ function renderMobileSchedule(){
   const todayStr=fmtDate(new Date().getFullYear(),new Date().getMonth(),new Date().getDate());
   const filt=_filterDocId;
   const filtName=filt?getDocName(filt):null;
-  let html=filt?`<div class="ms-monthhint">${filtName} 的班表</div>`:'';
+  let html='';   // 2026-12-21 主任：不顯示「某某 的班表」那一行
   let shown=0;
   const calOrder=calSlotOrder(dates); // 白班兩格的顯示順序（與桌面月曆一致）
   // 只顯示時間+醫師（不放班別名稱），以左側色條區分班別
@@ -3942,6 +3945,13 @@ function _npNoteHtml(d,mob){
   const t=n.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   return mob?`<div class="ms-note">📌 ${t}</div>`:`<div class="day-note-row" title="${t}">📌 ${t}</div>`;
 }
+// 專師按鈕固定順序（2026-12-21 主任）：上排 呂翊如 陳嘉珮 陳星光 洪怡君，下排 彭士彥 游騰睿 蔡岳銘 陳君豪；
+// 只改按鈕排列，顏色仍跟試算表的順序（月曆上的顏色不變）；不在名單裡的人接在最後
+const NP_LEGEND_ORDER=['呂翊如','陳嘉珮','陳星光','洪怡君','彭士彥','游騰睿','蔡岳銘','陳君豪'];
+function _npLegendOrder(people){
+  const rank=i=>{ const r=NP_LEGEND_ORDER.indexOf(people[i].name); return r<0?999+i:r; };
+  return people.map((_,i)=>i).sort((a,b)=>rank(a)-rank(b));
+}
 function _npColor(pi){ return NP_COLORS[pi%NP_COLORS.length]; }
 // 某天的班：白班在前、內科在前
 function _npDayList(ent,day){
@@ -3996,9 +4006,9 @@ function renderNP(){
   _npPeopleNow=people;
   legend.innerHTML=people.length?(
     `<span class="legend-item" onclick="toggleNpFilter(-1)" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${!_npFilter?'#1a4a7a':'#ccc'};background:${!_npFilter?'#e8f0fb':'transparent'};color:${!_npFilter?'#1a4a7a':'#999'};font-weight:${!_npFilter?'700':'400'}">全部</span>`+
-    people.map((p,i)=>{
-      const sel=_npFilter===p.name, c=_npColor(i);
-      return `<span class="legend-item" onclick="toggleNpFilter(${i})" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${sel?c:'transparent'};background:${sel?c+'28':'transparent'};font-weight:${sel?'700':'400'}"><span class="color-dot" style="background:${c}"></span>${_escHtml(p.name)}</span>`;
+    _npLegendOrder(people).map((i,k)=>{
+      const p=people[i], sel=_npFilter===p.name, c=_npColor(i);
+      return (k===4?'<span class="legend-break"></span>':'')+`<span class="legend-item" onclick="toggleNpFilter(${i})" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${sel?c:'transparent'};background:${sel?c+'28':'transparent'};font-weight:${sel?'700':'400'}"><span class="color-dot" style="background:${c}"></span>${_escHtml(p.name)}</span>`;
     }).join('')):'';
   const foot=ent?`<div class="np-foot">專師班表 ${_npStamp(ent.at)} 更新</div>`:'';
   const depts=['內','外'].filter(dp=>people.some(p=>p.dept===dp)); // 當月沒有外科（或內科）專師就不畫那一排
@@ -4012,7 +4022,6 @@ function renderNP(){
       const dowNames=['一','二','三','四','五','六','日'];
       const cell=x=>`<div class="ms-cell" style="background:${x.c}14;border-color:${x.c}50"><span class="t">${x.time}<span class="np-dep">${x.dept}科</span></span><span class="n" style="color:${x.c}">${_escHtml(x.name)}</span></div>`;
       const empty=(dp,isDay)=>`<div class="ms-cell empty"><span class="t">${isDay?'白班':'夜班'}<span class="np-dep">${dp}科</span></span><span class="n">空缺</span></div>`;
-      if(_npFilter) html+=`<div class="ms-monthhint">${filtName} 的班表</div>`;
       let shown=0;
       for(const d of monthDates(y,m)){
         const day=parseInt(d.slice(-2));
