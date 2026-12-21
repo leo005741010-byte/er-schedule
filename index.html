@@ -6517,7 +6517,7 @@ async function initCloud(url){
       if(typeof data._ts==='number') _lastKnownTs=data._ts;
       _cloudReady=true;                       // 收到第一個 snapshot 才開放寫入
       updateCloudStatus(true);                // 真正拿到資料才顯示「已連線」
-      try{ _npCloudPull(state.year,state.month); }catch(e){}
+      try{ _npCloudPull(state.year,state.month); const nk=_npKey(state.year,state.month); if(_npData[nk]&&_npData[nk].src!=='cloud') _npCloudPush(nk); }catch(e){}   // 雲端連上了：拿雲端備份／把本機讀到的存上去
       if(_leftoverDraft){ _cloudConflict=false; _settleLeftoverDraft(data); return; }   // 舊版草稿模式留下沒發布的草稿
       if(data._client===_clientId) return;    // 自己寫入的回音，略過
       _cloudConflict=false;                   // 已收到對方最新資料，衝突解除
