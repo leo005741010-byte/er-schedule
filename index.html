@@ -3970,6 +3970,30 @@ function _npJsonp(sid,sheetName,headers){
     document.head.appendChild(sc);
   });
 }
+// 2026-12-21：iPhone 主畫面 App 有時 <script> 方式讀不到（Safari 直接開網址卻可以）→ 同時用 fetch 讀一次，誰先成功用誰
+function _npFetchJson(sid,sheetName,headers){
+  const url=`https://docs.google.com/spreadsheets/d/${encodeURIComponent(sid)}/gviz/tq?tqx=out:json`+
+    `&headers=${headers||0}&sheet=${encodeURIComponent(sheetName)}&_=${Date.now()}`;
+  const ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+  const t=setTimeout(()=>{ try{ ctl&&ctl.abort(); }catch(e){} },15000);
+  return fetch(url,{credentials:'omit',cache:'no-store',signal:ctl?ctl.signal:undefined}).then(r=>{
+    if(!r.ok) throw new Error('http'+r.status);
+    return r.text();
+  }).then(txt=>{
+    const a=txt.indexOf('('), b=txt.lastIndexOf(')');
+    if(a<0||b<=a) throw new Error('format');
+    return JSON.parse(txt.slice(a+1,b));
+  }).finally(()=>clearTimeout(t));
+}
+function _npGet(sid,sheetName,headers){
+  return new Promise((resolve,reject)=>{
+    let left=2, errs=[];
+    const ok=j=>{ if(j&&j.status==='ok'&&j.table){ resolve(j); } else fail(new Error('denied')); };
+    const fail=e=>{ errs.push((e&&e.message)||'error'); if(--left===0) reject(new Error(errs.join('/'))); };
+    _npJsonp(sid,sheetName,headers).then(ok,fail);
+    _npFetchJson(sid,sheetName,headers).then(ok,fail);
+  });
+}
 function _npCellsOf(j){
   return ((j&&j.table&&j.table.rows)||[]).map(r=>((r&&r.c)||[]).map(c=>{
     if(!c) return '';
@@ -3979,8 +4003,8 @@ function _npCellsOf(j){
 }
 async function _npFetchRows(sid,m){
   const sheet=`${m+1}月`, hk=`${sid}|${m}`, h=_npHdr[hk];
-  const p0=_npJsonp(sid,sheet,0);
-  const p1=h?_npJsonp(sid,sheet,h).catch(()=>null):null;   // 上次記下的表頭列數：同時送出
+  const p0=_npGet(sid,sheet,0);
+  const p1=h?_npGet(sid,sheet,h).catch(()=>null):null;   // 上次記下的表頭列數：同時送出
   const j=await p0;
   if(!j||j.status!=='ok'||!j.table) throw new Error('denied');
   const rows=_npCellsOf(j);
@@ -3988,7 +4012,7 @@ async function _npFetchRows(sid,m){
   const mr=rows.findIndex(r=>r[0]==='月');
   if(bType&&bType!=='string'&&mr>=0){
     let j2=(h===mr+1)?await p1:null;
-    if(!(j2&&j2.status==='ok'&&j2.table)) j2=await _npJsonp(sid,sheet,mr+1);
+    if(!(j2&&j2.status==='ok'&&j2.table)) j2=await _npGet(sid,sheet,mr+1);
     if(h!==mr+1){ _npHdr[hk]=mr+1; try{ localStorage.setItem(NP_HDR_KEY,JSON.stringify(_npHdr)); }catch(e){} }
     if(j2&&j2.status==='ok'&&j2.table){
       _npCellsOf(j2).forEach((r,i)=>{ const t=rows[mr+1+i]; if(t&&r[0]===t[0]) t[1]=r[1]||''; });
