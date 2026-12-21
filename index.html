@@ -401,6 +401,14 @@ body.mobile-view .ms-cell .n{font-size:14px;}
 body.mobile-view .legend-item{padding:3px 6px !important;}
 body.mobile-view #cal-header,body.mobile-view #np-header{padding-top:3px;padding-bottom:2px;}
 #np-legend{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0;}
+/* 2026-12-21 主任回報：按鍵「有時閃、有時不閃」。iPhone 上固定在上方／下方的列（分頁列、人名按鈕列、月份列）
+   跟下面的班表卡片畫在同一層，卡片一換，它們常被連帶重畫 → 隨機閃一下。各自獨立成一層就不會被連帶重畫。 */
+body.mobile-view #tabs,body.mobile-view #cal-header,body.mobile-view #np-header,body.mobile-view #ms-monthbar{
+  -webkit-transform:translateZ(0);transform:translateZ(0);-webkit-backface-visibility:hidden;backface-visibility:hidden;}
+/* 連點或按久一點時不要選到字（藍色反白、放大鏡、拷貝選單也會像閃一下）；分頁切換不做淡入淡出 */
+body.mobile-view .tab,body.mobile-view .legend-item,body.mobile-view #ms-monthbar,body.mobile-view #ms-monthbar *{
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+body.mobile-view .tab{transition:none;}
 body.mobile-view #np-legend{gap:3px;padding:2px 0 4px;}
 /* 2026-12-21 主任：專師班表跟醫師班表同步縮短 —— 兩邊按鈕區用完全相同的尺寸（上面那行 padding 會蓋掉壓矮設定，這裡統一） */
 body.mobile-view #doc-legend,body.mobile-view #np-legend{flex:1 1 100%;min-width:0;margin:0;padding:0;gap:3px;row-gap:0;justify-content:space-evenly;}
@@ -3447,13 +3455,34 @@ function _setHtml(el,html){
   el.innerHTML=html; el._shHtml=html; el._shFirst=el.firstChild; el._shCount=el.childNodes.length;
   return true;
 }
+// 人名按鈕列：按鈕都一樣、只是「選到誰」變了 → 只改那兩顆按鈕的樣式，不把整排拆掉重建
+// （整排重建，固定在上方的那一列在 iPhone 上要整塊重畫，是閃一下的來源之一）
+function _patchHtml(el,html){
+  if(!el) return false;
+  if(el._shHtml===html&&el._shFirst===el.firstChild&&el._shCount===el.childNodes.length) return false;
+  if(el._shHtml!==undefined&&el._shFirst===el.firstChild&&el._shCount===el.childNodes.length){
+    const t=document.createElement('template'); t.innerHTML=html;
+    const nw=[...t.content.childNodes], old=[...el.childNodes];
+    const same=nw.length===old.length&&nw.every((n,i)=>{ const o=old[i];
+      return n.nodeType===o.nodeType&&n.nodeName===o.nodeName&&(n.nodeType!==1
+        ?n.nodeValue===o.nodeValue
+        :(n.innerHTML===o.innerHTML&&n.getAttribute('onclick')===o.getAttribute('onclick')&&n.className===o.className)); });
+    if(same){
+      nw.forEach((n,i)=>{ if(n.nodeType!==1) return; const o=old[i];
+        for(const a of n.attributes) if(o.getAttribute(a.name)!==a.value) o.setAttribute(a.name,a.value);
+        for(const a of [...o.attributes]) if(!n.hasAttribute(a.name)) o.removeAttribute(a.name); });
+      el._shHtml=html; return true;
+    }
+  }
+  return _setHtml(el,html);
+}
 function renderCalendar(){
   const y=state.year, m=state.month;
   const ml=document.getElementById('month-label'); if(ml) ml.textContent=`${y}年${m+1}月`;
   _syncSplitSelects(); // 切割點是逐月設定 → 換月份時工具列要跟著換
   _syncReportInfo();   // 晨會報告也是逐月指派 → 換月份時摘要跟著換
 
-  _setHtml(document.getElementById('doc-legend'),
+  _patchHtml(document.getElementById('doc-legend'),
     `<span class="legend-item" onclick="toggleDocFilter(null)" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${!_filterDocId?'#1a4a7a':'#ccc'};background:${!_filterDocId?'#e8f0fb':'transparent'};color:${!_filterDocId?'#1a4a7a':'#999'};font-weight:${!_filterDocId?'700':'400'}">全部</span>`+
     docsOrdered().filter(d=>!_docRetired(d)||d.id===_filterDocId).map((d,i)=>{
       const sel=(_filterDocId===d.id);
@@ -4052,7 +4081,7 @@ function renderNP(){
   const ok=!!(ent&&ent.ok);
   const people=ok?ent.people:[];
   _npPeopleNow=people;
-  _setHtml(legend,people.length?(
+  _patchHtml(legend,people.length?(
     `<span class="legend-item" onclick="toggleNpFilter(-1)" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${!_npFilter?'#1a4a7a':'#ccc'};background:${!_npFilter?'#e8f0fb':'transparent'};color:${!_npFilter?'#1a4a7a':'#999'};font-weight:${!_npFilter?'700':'400'}">全部</span>`+
     _npLegendOrder(people).map((i,k)=>{
       const p=people[i], sel=_npFilter===p.name, c=_npColor(i);
