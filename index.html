@@ -3837,7 +3837,7 @@ function renderMobileSchedule(){
   const filt=_filterDocId;
   const filtName=filt?getDocName(filt):null;
   let html='';   // 2026-12-21 主任：不顯示「某某 的班表」那一行
-  let shown=0;
+  let shown=0; let nextDone=false;   // 2026-12-21 主任：看個別人員、今天沒班時，框起來標「下一班」
   const calOrder=calSlotOrder(dates); // 白班兩格的顯示順序（與桌面月曆一致）
   // 只顯示時間+醫師（不放班別名稱），以左側色條區分班別
   const cell=(slot,timeStr,doc)=>{
@@ -3895,9 +3895,11 @@ function renderMobileSchedule(){
     if(filt&&!bodyHtml&&!exHtml) continue; // 篩選模式：該醫師當天無班
     shown++;
     const isToday=d===todayStr;
+    const isNext=!!filt&&!nextDone&&d>todayStr&&d.slice(0,7)===todayStr.slice(0,7);
+    if(d>=todayStr) nextDone=true;
     const noteHtml=(ds.note&&!filt)?`<div class="ms-note">📌 ${ds.note.replace(/</g,'&lt;')}</div>`:'';
-    html+=`<div class="ms-card${hol?' hol':''}${isToday?' today':''}" data-date="${d}">
-      <div class="ms-head"><span class="ms-date">${m+1}/${day}</span><span class="ms-dow${dow>=5||hol?' wk':''}">週${dowNames[dow]}${hol?'・假日':''}</span>${isToday?'<span class="ms-today-chip">今天</span>':''}${_msRepChip(d)}</div>
+    html+=`<div class="ms-card${hol?' hol':''}${isToday||isNext?' today':''}" data-date="${d}">
+      <div class="ms-head"><span class="ms-date">${m+1}/${day}</span><span class="ms-dow${dow>=5||hol?' wk':''}">週${dowNames[dow]}${hol?'・假日':''}</span>${isToday?'<span class="ms-today-chip">今天</span>':isNext?'<span class="ms-today-chip">下一班</span>':''}${_msRepChip(d)}</div>
       ${bodyHtml}${exHtml}${noteHtml}
     </div>`;
   }
@@ -4125,7 +4127,7 @@ function renderNP(){
       const dowNames=['一','二','三','四','五','六','日'];
       const cell=x=>`<div class="ms-cell" style="background:${x.c}14;border-color:${x.c}50"><span class="t">${x.time}<span class="np-dep">${x.dept}科</span></span><span class="n" style="color:${x.c}">${_escHtml(x.name)}</span></div>`;
       const empty=(dp,isDay)=>`<div class="ms-cell empty"><span class="t">${isDay?'白班':'夜班'}<span class="np-dep">${dp}科</span></span><span class="n">空缺</span></div>`;
-      let shown=0;
+      let shown=0; let nextDone=false;   // 2026-12-21 主任：看個別人員、今天沒班時，框起來標「下一班」
       for(const d of monthDates(y,m)){
         const day=parseInt(d.slice(-2));
         const xs=_npDayList(ent,day);
@@ -4142,8 +4144,10 @@ function renderNP(){
         }
         shown++;
         const dow=getDOW(d), hol=isHoliday(d), isToday=d===todayStr;
-        html+=`<div class="ms-card${hol?' hol':''}${isToday?' today':''}" data-date="${d}">
-      <div class="ms-head"><span class="ms-date">${m+1}/${day}</span><span class="ms-dow${dow>=5||hol?' wk':''}">週${dowNames[dow]}${hol?'・假日':''}</span>${isToday?'<span class="ms-today-chip">今天</span>':''}</div>
+        const isNext=!!_npFilter&&!nextDone&&d>todayStr&&d.slice(0,7)===todayStr.slice(0,7);
+        if(d>=todayStr) nextDone=true;
+        html+=`<div class="ms-card${hol?' hol':''}${isToday||isNext?' today':''}" data-date="${d}">
+      <div class="ms-head"><span class="ms-date">${m+1}/${day}</span><span class="ms-dow${dow>=5||hol?' wk':''}">週${dowNames[dow]}${hol?'・假日':''}</span>${isToday?'<span class="ms-today-chip">今天</span>':isNext?'<span class="ms-today-chip">下一班</span>':''}</div>
       ${body}${_npNoteHtml(d,true)}
     </div>`;
       }
