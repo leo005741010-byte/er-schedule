@@ -3437,18 +3437,28 @@ function countEmpty(sched){
 // ============================================================
 // RENDER CALENDAR
 // ============================================================
+// 2026-12-21 主任回報：按按鍵時畫面會閃一下。
+// 原因之一：每次重畫都把整塊 innerHTML 換掉，就算內容一模一樣（例如專師班表背景重新讀完、雲端同步回來），
+// iPhone 也會把整塊重新繪製 → 閃一下。內容沒變就不動 DOM。
+// （只有上次也是經由這裡寫入、且 DOM 沒被別處換掉時才跳過）
+function _setHtml(el,html){
+  if(!el) return false;
+  if(el._shHtml===html&&el._shFirst===el.firstChild&&el._shCount===el.childNodes.length) return false;
+  el.innerHTML=html; el._shHtml=html; el._shFirst=el.firstChild; el._shCount=el.childNodes.length;
+  return true;
+}
 function renderCalendar(){
   const y=state.year, m=state.month;
   const ml=document.getElementById('month-label'); if(ml) ml.textContent=`${y}年${m+1}月`;
   _syncSplitSelects(); // 切割點是逐月設定 → 換月份時工具列要跟著換
   _syncReportInfo();   // 晨會報告也是逐月指派 → 換月份時摘要跟著換
 
-  document.getElementById('doc-legend').innerHTML=
+  _setHtml(document.getElementById('doc-legend'),
     `<span class="legend-item" onclick="toggleDocFilter(null)" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${!_filterDocId?'#1a4a7a':'#ccc'};background:${!_filterDocId?'#e8f0fb':'transparent'};color:${!_filterDocId?'#1a4a7a':'#999'};font-weight:${!_filterDocId?'700':'400'}">全部</span>`+
     docsOrdered().filter(d=>!_docRetired(d)||d.id===_filterDocId).map((d,i)=>{
       const sel=(_filterDocId===d.id);
       return (i===4?'<span class="legend-break"></span>':'')+`<span class="legend-item" onclick="toggleDocFilter('${d.id}')" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${sel?d.color:'transparent'};background:${sel?d.color+'28':'transparent'};font-weight:${sel?'700':'400'}"><span class="color-dot" style="background:${d.color}"></span>${d.name}</span>`;
-    }).join('');
+    }).join(''));
 
   const grid=document.getElementById('calendar-grid');
   grid.innerHTML='';
@@ -3658,6 +3668,20 @@ function _msMinScroll(){
   const bnH=bn?(bn.offsetHeight||0):0;
   return Math.max(0,(hdr?hdr.offsetHeight:0)+pad+bnH-_msTabsTop());
 }
+// 看板內容「本身」的高度（不含 minHeight 撐出來的部分），以及此時整份文件會有多高
+function _msNaturalH(mob){
+  const cs=getComputedStyle(mob), last=mob.lastElementChild;
+  const natural=(last?(last.getBoundingClientRect().bottom+(parseFloat(getComputedStyle(last).marginBottom)||0)-mob.getBoundingClientRect().top):(parseFloat(cs.paddingTop)||0))
+    +(parseFloat(cs.paddingBottom)||0);
+  // 用 body.scrollHeight 取真實內容高度；documentElement.scrollHeight 會被視窗高度墊底，
+  // 內容比一頁短時永遠回傳視窗高，算出來的差額會不足。
+  const docNatural=document.body.scrollHeight-(mob.offsetHeight-natural);
+  return {natural,docNatural};
+}
+// 不靠「暫時撐住的高度」時，最多能捲到哪（捲到今天時以此為上限，月底不會多出一大片空白）
+function _msMaxScroll(mob){
+  return Math.max(_msMinScroll()+2, _msNaturalH(mob).docNatural-window.innerHeight);
+}
 function _msPadForStickyHeader(wrapId){
   const mob=document.getElementById(wrapId||'mobile-schedule'); if(!mob) return;
   if(!document.body.classList.contains('mobile-view')){ mob.style.minHeight=''; return; }
@@ -3665,13 +3689,11 @@ function _msPadForStickyHeader(wrapId){
   if(pane&&!pane.classList.contains('active')) return; // 分頁沒顯示時量不到高度
   // 2026-12-19：不再先清掉 minHeight 再量（那一瞬間頁面變短，iPhone 會把捲動位置夾回頁首 → 閃一下）。
   // 直接量「內容本身」的高度（最後一張卡的底），算出不靠 minHeight 時文件會有多高。
-  const cs=getComputedStyle(mob), last=mob.lastElementChild;
-  const natural=(last?(last.getBoundingClientRect().bottom+(parseFloat(getComputedStyle(last).marginBottom)||0)-mob.getBoundingClientRect().top):(parseFloat(cs.paddingTop)||0))
-    +(parseFloat(cs.paddingBottom)||0);
-  // 用 body.scrollHeight 取真實內容高度；documentElement.scrollHeight 會被視窗高度墊底，
-  // 內容比一頁短時永遠回傳視窗高，算出來的差額會不足。
-  const docNatural=document.body.scrollHeight-(mob.offsetHeight-natural);
-  const need=(window.innerHeight+_msMinScroll()+2)-docNatural;
+  const {natural,docNatural}=_msNaturalH(mob);
+  // 2026-12-21 主任回報：按按鍵還是會閃一下。實測：在「全部」捲到月底再點某位醫師，內容變短，
+  // 這裡立刻把頁面縮短 → 捲動位置先被夾到新頁底（3000→1032），才再捲到今天（989）。
+  // iPhone 會把這個「夾一下」畫出來。規則：頁面高度不得低於目前畫面的底，捲走之後下一次再縮。
+  const need=Math.max(window.innerHeight+_msMinScroll()+2, window.pageYOffset+window.innerHeight)-docNatural;
   const want=need>0?Math.ceil(natural+need)+'px':'';
   if(mob.style.minHeight!==want) mob.style.minHeight=want;
 }
@@ -3702,12 +3724,21 @@ function _msScrollToToday(wrapId,chId){
   const target=(isCurMonth&&cards.length)?cards.find(c=>c.dataset.date>=todayStr):null;
   // 停在「分頁列＋醫師選項」這兩塊固定區的正下方，而不是整頁置頂
   // （整頁置頂會把它們推走，卡片還會被 iPhone 動態島遮住）
-  const minY=_msMinScroll();
+  const minY=_msMinScroll(), maxY=_msMaxScroll(wrap);
   const y=target
-    ? Math.max(minY,target.getBoundingClientRect().top+window.pageYOffset-tabsTop-tabsH-chH-6)
+    ? Math.min(maxY,Math.max(minY,target.getBoundingClientRect().top+window.pageYOffset-tabsTop-tabsH-chH-6))
     : minY;
   window.scrollTo(0,Math.max(0,y));
   engageSticky();
+  if(target){
+    // 2026-12-21：上面用 offsetHeight（四捨五入成整數）估位置，iPhone 實際高度常有小數 →
+    // 差 1~2px，原本要等 50ms 後的補捲才修正，畫面就在按完之後又跳一下。改成這裡當場量實際位置對準。
+    const sb=ch?ch.getBoundingClientRect().bottom:(tb?tb.getBoundingClientRect().bottom:0);
+    const d=target.getBoundingClientRect().top-(sb+6);
+    const y2=Math.min(maxY,Math.max(minY,Math.round(window.pageYOffset+d)));
+    if(Math.abs(y2-window.pageYOffset)>=1) window.scrollTo(0,y2);
+  }
+  _msPadForStickyHeader(wrapId);   // 捲到位之後，才把多出來的高度收掉（先收會把捲動位置夾走 → 閃）
   if(target) _msSettleToday(wrapId,chId,target.dataset.date);
 }
 // 2026-12-19：剛打開時字型、雲端資料、醫師選項換行等還在變，版面會在捲完之後才長高，
@@ -3729,8 +3760,9 @@ function _msSettleToday(wrapId,chId,date){
     const diff=card.getBoundingClientRect().top-(stickBottom+6);
     // 2026-12-19：只篩出一兩個班時，今天的卡片本來就在最上面，往上補捲會把標題列拉回來、
     // 分頁列和醫師選項就掉下去。補捲不得低於「兩排 sticky 咬合」的位置。
-    const want=Math.max(_msMinScroll(),Math.round(window.pageYOffset+diff));
-    if(Math.abs(diff)>1&&Math.abs(want-window.pageYOffset)>1){ _msPadForStickyHeader(wrapId); window.scrollTo(0,want); }
+    const want=Math.min(_msMaxScroll(wrap),Math.max(_msMinScroll(),Math.round(window.pageYOffset+diff)));
+    // 2026-12-21：差 2px 以內不補（肉眼看不出偏，補了反而像閃一下）；版面真的變了才補
+    if(Math.abs(diff)>2&&Math.abs(want-window.pageYOffset)>2){ _msPadForStickyHeader(wrapId); window.scrollTo(0,want); }
     lastY=window.pageYOffset;
   };
   [50,200,500,1000,1800,3000].forEach(t=>setTimeout(fix,t));
@@ -3818,8 +3850,10 @@ function renderMobileSchedule(){
   }
   if(filt&&shown===0) html+=`<div class="ms-none">${filtName} 本月尚無排班</div>`;
   // 換內容前先撐住目前高度，內容變短時頁面才不會瞬間縮短、捲動位置被夾回頁首（iPhone 會閃一下）
-  if(document.body.classList.contains('mobile-view')&&wrap.offsetParent) wrap.style.minHeight=wrap.offsetHeight+'px';
-  wrap.innerHTML=html;
+  if(!(wrap._shHtml===html&&wrap._shFirst===wrap.firstChild&&wrap._shCount===wrap.childNodes.length)){   // 內容沒變就不重畫（避免閃）
+    if(document.body.classList.contains('mobile-view')&&wrap.offsetParent) wrap.style.minHeight=wrap.offsetHeight+'px';
+    _setHtml(wrap,html);
+  }
   _msPadForStickyHeader(); // 先補足高度，sticky 位置才不會因內容多寡而忽上忽下
   // 2026-12-19 主任回報：切換「全部／個別醫師」畫面會閃一下。原本等下一個畫格（requestAnimationFrame）才捲，
   // iPhone 會先畫出「新內容＋舊捲動位置」（內容變短時還會先被夾到頁首）再跳到今天。改成換完內容立刻同步捲好，同一次畫面更新完成。
@@ -4014,17 +4048,18 @@ function renderNP(){
   else if(!ent&&err) alert='<div class="np-alert err">讀不到專師班表（請確認網路，或試算表是否開放「知道連結的人可以檢視」）</div>';
   else if(ent&&err) alert=`<div class="np-alert err">現在讀不到試算表，顯示 ${_npStamp(ent.at)} 讀到的班表</div>`;
   else if(ent&&!ent.ok) alert=`<div class="np-alert">試算表還沒有 ${y}年${m+1}月 的專師班表</div>`;
-  document.getElementById('np-alert').innerHTML=alert;
+  _setHtml(document.getElementById('np-alert'),alert);
   const ok=!!(ent&&ent.ok);
   const people=ok?ent.people:[];
   _npPeopleNow=people;
-  legend.innerHTML=people.length?(
+  _setHtml(legend,people.length?(
     `<span class="legend-item" onclick="toggleNpFilter(-1)" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${!_npFilter?'#1a4a7a':'#ccc'};background:${!_npFilter?'#e8f0fb':'transparent'};color:${!_npFilter?'#1a4a7a':'#999'};font-weight:${!_npFilter?'700':'400'}">全部</span>`+
     _npLegendOrder(people).map((i,k)=>{
       const p=people[i], sel=_npFilter===p.name, c=_npColor(i);
       return (k===4?'<span class="legend-break"></span>':'')+`<span class="legend-item" onclick="toggleNpFilter(${i})" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${sel?c:'transparent'};background:${sel?c+'28':'transparent'};font-weight:${sel?'700':'400'}"><span class="color-dot" style="background:${c}"></span>${_escHtml(p.name)}</span>`;
-    }).join('')):'';
-  const foot=ent?`<div class="np-foot">專師班表 ${_npStamp(ent.at)} 更新</div>`:'';
+    }).join('')):'');
+  const footTxt=ent?`專師班表 ${_npStamp(ent.at)} 更新`:'';
+  const foot=footTxt?`<div class="np-foot">${footTxt}</div>`:'';
   const depts=['內','外'].filter(dp=>people.some(p=>p.dept===dp)); // 當月沒有外科（或內科）專師就不畫那一排
   const todayStr=fmtDate(new Date().getFullYear(),new Date().getMonth(),new Date().getDate());
   const filtName=_npFilter?_escHtml(_npFilter):'';
@@ -4060,8 +4095,14 @@ function renderNP(){
       }
       if(_npFilter&&!shown) html+=`<div class="ms-none">${filtName} 本月沒有班</div>`;
     }
-    if(wrap.offsetParent) wrap.style.minHeight=wrap.offsetHeight+'px';   // 同醫師班表：換內容前撐住高度，避免閃
-    wrap.innerHTML=html+foot;
+    // 背景重新讀完試算表時，班表通常沒變、只有「幾點幾分更新」變了 → 只改那行字，不整塊重畫（避免閃）
+    const fEl=wrap.querySelector(':scope > .np-foot');
+    if(wrap._npCards===html&&wrap._npFirst===wrap.firstChild&&(!!fEl===!!foot)){
+      if(fEl&&fEl.textContent!==footTxt) fEl.textContent=footTxt;
+    } else {
+      if(wrap.offsetParent) wrap.style.minHeight=wrap.offsetHeight+'px';   // 同醫師班表：換內容前撐住高度，避免閃
+      wrap.innerHTML=html+foot; wrap._npCards=html; wrap._npFirst=wrap.firstChild;
+    }
     _msPadForStickyHeader('np-mobile');
     if(_npWantScroll&&ok){ _npWantScroll=false; _msScrollToToday('np-mobile','np-header'); }   // 同步捲，避免閃一下（同醫師班表）
   } else {
