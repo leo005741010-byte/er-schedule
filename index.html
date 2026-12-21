@@ -402,6 +402,9 @@ body.mobile-view .legend-item{padding:3px 6px !important;}
 body.mobile-view #cal-header,body.mobile-view #np-header{padding-top:3px;padding-bottom:2px;}
 #np-legend{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0;}
 body.mobile-view #np-legend{gap:3px;padding:2px 0 4px;}
+/* 2026-12-21 主任：專師班表跟醫師班表同步縮短 —— 兩邊按鈕區用完全相同的尺寸（上面那行 padding 會蓋掉壓矮設定，這裡統一） */
+body.mobile-view #doc-legend,body.mobile-view #np-legend{flex:1 1 100%;min-width:0;margin:0;padding:0;gap:3px;row-gap:0;justify-content:space-evenly;}
+body.mobile-view .np-gap{height:5px;}
 #np-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;}
 #np-grid .cal-day{min-height:96px;cursor:default;}
 #np-grid .cal-day:hover{border-color:#dde3ea;box-shadow:none;}
