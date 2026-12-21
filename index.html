@@ -389,31 +389,6 @@ body.mobile-view .legend-item .color-dot{width:8px;height:8px;}
 /* 2026-12-21 主任：手機上醫師 4+5、專師 4+4 分兩排 */
 .legend-break{display:none;}
 body.mobile-view .legend-break{display:block;flex-basis:100%;height:0;}
-/* 2026-12-21 主任：手機一個畫面要看到最多天 → 精簡版面
-   ‧ 上方醫師/專師按鈕縮小
-   ‧ 每天一張卡改成「左邊日期、右邊班」，每格班「時間＋姓名」同一行 */
-body.mobile-view .legend-item{font-size:12px;padding:2px 5px !important;line-height:1.35;}
-body.mobile-view #doc-legend,body.mobile-view #np-legend{gap:1px 2px;padding:0 0 1px;}
-body.mobile-view #cal-header,body.mobile-view #np-header{padding:3px 8px 2px;margin-bottom:4px;}
-body.view-only.mobile-view .tab{padding:7px 2px;}
-body.mobile-view .ms-card{display:grid;grid-template-columns:40px 1fr;column-gap:6px;row-gap:0;
-  padding:4px 6px;margin-bottom:4px;border-radius:8px;box-shadow:none;}
-body.mobile-view .ms-card>*{grid-column:2;}
-body.mobile-view .ms-card>.ms-head{grid-column:1;grid-row:1/span 6;flex-direction:column;align-items:flex-start;
-  justify-content:center;gap:1px;margin:0;padding:0 4px 0 0;border-bottom:none;border-right:1px solid #eef1f5;}
-body.mobile-view .ms-date{font-size:15px;}
-body.mobile-view .ms-dow{font-size:10px;line-height:1.2;}
-body.mobile-view .ms-today-chip,body.mobile-view .ms-rep-chip{margin:0;font-size:9px;padding:0 4px;}
-body.mobile-view .ms-grid,body.mobile-view .ms-col,body.mobile-view .ms-flat{gap:3px;}
-body.mobile-view .ms-cell{flex-direction:row;align-items:baseline;justify-content:flex-start;gap:5px;
-  min-height:0;padding:2px 6px;border-radius:5px;white-space:nowrap;overflow:hidden;}
-body.mobile-view .ms-flat .ms-cell{border-radius:0 5px 5px 0;}
-body.mobile-view .ms-cell .t{font-size:10px;line-height:1.3;flex-shrink:0;}
-body.mobile-view .ms-cell .n{font-size:14px;line-height:1.3;margin:0;overflow:hidden;text-overflow:ellipsis;}
-body.mobile-view .ms-cell.empty .n{font-size:12px;}
-body.mobile-view .ms-ex{margin-top:3px;padding:2px 6px;border-radius:5px;gap:5px;}
-body.mobile-view .ms-ex .n{font-size:13px;}
-body.mobile-view .ms-note{margin-top:3px;padding:2px 6px;font-size:11px;line-height:1.3;border-radius:5px;}
 #np-legend{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0;}
 body.mobile-view #np-legend{gap:3px;padding:2px 0 4px;}
 #np-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;}
