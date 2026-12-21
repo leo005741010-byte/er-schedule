@@ -4032,7 +4032,8 @@ function _npEnsure(y,m){
   const sid=_npIds().join(','); if(!sid) return;
   const k=_npKey(y,m), ent=_npData[k], err=_npErr[k], now=Date.now();
   if(_npBusy[k]) return;
-  if(ent&&ent.sid===sid&&now-ent.at<NP_STALE_MS) return;
+  _npCloudPull(y,m);   // 同時看雲端有沒有別台裝置存的（讀不到 Google 時用）
+  if(ent&&ent.sid===sid&&ent.src!=='cloud'&&now-ent.at<NP_STALE_MS) return;
   if(err&&err.sid===sid&&now-err.at<NP_STALE_MS) return;
   _npBusy[k]=true;
   (async()=>{
@@ -4049,8 +4050,42 @@ function _npEnsure(y,m){
     _npData[k]=parsed?{sid,at:Date.now(),ok:true,people:parsed.people,days:parsed.days}:{sid,at:Date.now(),ok:false};
     delete _npErr[k];
     _npPersist();
+    _npCloudPush(k);
   })().catch(e=>{ _npErr[k]={sid,at:Date.now(),msg:(e&&e.message)||'error'}; })
   .finally(()=>{ delete _npBusy[k]; if(_npPaneOn()&&state.year===y&&state.month===m) renderNP(); });
+}
+// ===== 專師班表雲端備份（2026-12-21 主任：飯店／醫院網路擋 Google 試算表時也要看得到）=====
+// 有裝置讀到試算表 → 存一份到 Firebase「erNpCache/年-月」（獨立節點，不會被完整版存檔整份蓋掉）；
+// 其他裝置讀不到 Google 時，用雲端這份。存成 JSON 字串，避免 Firebase 把 {1:…,2:…} 轉成陣列。
+let _npCloudAt={};   // k → 上次向雲端拿的時間（每 2 分鐘最多拿一次）
+function _npCloudDb(){
+  try{ if(!_fbApp||!firebase.auth(_fbApp).currentUser) return null; return firebase.database(_fbApp).ref('erNpCache'); }catch(e){ return null; }
+}
+function _npCloudPull(y,m){
+  const db=_npCloudDb(); if(!db) return;
+  const k=_npKey(y,m), now=Date.now();
+  if(_npCloudAt[k]&&now-_npCloudAt[k]<NP_STALE_MS) return;
+  _npCloudAt[k]=now;
+  db.child(k).once('value').then(snap=>{
+    const v=snap.val(); if(!v||typeof v.data!=='string') return;
+    const d=JSON.parse(v.data), cur=_npData[k];
+    if(!d||typeof d.at!=='number') return;
+    if(cur&&cur.at>=d.at) return;            // 本機的比較新就不用
+    _npData[k]=Object.assign(d,{src:'cloud'});
+    _npPersist();
+    if(_npPaneOn()&&state.year===y&&state.month===m) renderNP();
+  }).catch(()=>{});
+}
+function _npCloudPush(k){
+  const db=_npCloudDb(), ent=_npData[k]; if(!db||!ent||!ent.ok) return;
+  const body=JSON.stringify({sid:ent.sid,ok:true,people:ent.people,days:ent.days});
+  if(ent._pushed===body) return;
+  db.child(k).once('value').then(snap=>{
+    const v=snap.val();
+    try{ if(v&&typeof v.data==='string'){ const o=JSON.parse(v.data); delete o.at;
+      if(JSON.stringify({sid:o.sid,ok:true,people:o.people,days:o.days})===body&&Date.now()-(v.at||0)<6*3600*1000){ ent._pushed=body; return; } } }catch(e){}
+    return db.child(k).set({at:ent.at,data:JSON.stringify(Object.assign({at:ent.at},JSON.parse(body)))}).then(()=>{ ent._pushed=body; });
+  }).catch(()=>{});
 }
 function _npTime(s,e){ const f=h=>`${String(h%24).padStart(2,'0')}:00`; return `${f(s)}-${f(e)}`; }
 function _npStamp(at){ const d=new Date(at),p=n=>String(n).padStart(2,'0'); return `${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; }
@@ -4115,6 +4150,7 @@ function renderNP(){
   else if(!ent&&busy) alert='<div class="np-alert">專師班表讀取中…</div>';
   else if(!ent&&err) alert='<div class="np-alert err">讀不到專師班表（請確認網路，或試算表是否開放「知道連結的人可以檢視」）</div>';
   else if(ent&&err) alert=`<div class="np-alert err">現在讀不到試算表，顯示 ${_npStamp(ent.at)} 讀到的班表</div>`;
+  else if(ent&&ent.src==='cloud'&&busy) alert=`<div class="np-alert">先顯示雲端備份（${_npStamp(ent.at)}），正在讀最新的試算表…</div>`;
   else if(ent&&!ent.ok) alert=`<div class="np-alert">試算表還沒有 ${y}年${m+1}月 的專師班表</div>`;
   _setHtml(document.getElementById('np-alert'),alert);
   const ok=!!(ent&&ent.ok);
@@ -6481,6 +6517,7 @@ async function initCloud(url){
       if(typeof data._ts==='number') _lastKnownTs=data._ts;
       _cloudReady=true;                       // 收到第一個 snapshot 才開放寫入
       updateCloudStatus(true);                // 真正拿到資料才顯示「已連線」
+      try{ _npCloudPull(state.year,state.month); }catch(e){}
       if(_leftoverDraft){ _cloudConflict=false; _settleLeftoverDraft(data); return; }   // 舊版草稿模式留下沒發布的草稿
       if(data._client===_clientId) return;    // 自己寫入的回音，略過
       _cloudConflict=false;                   // 已收到對方最新資料，衝突解除
