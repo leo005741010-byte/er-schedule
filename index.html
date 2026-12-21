@@ -4056,7 +4056,6 @@ function _npEnsure(y,m){
   const sid=_npIds().join(','); if(!sid) return;
   const k=_npKey(y,m), ent=_npData[k], err=_npErr[k], now=Date.now();
   if(_npBusy[k]) return;
-  _npCloudPull(y,m);   // 同時看雲端有沒有別台裝置存的（讀不到 Google 時用）
   if(ent&&ent.sid===sid&&ent.src!=='cloud'&&now-ent.at<NP_STALE_MS) return;
   if(err&&err.sid===sid&&now-err.at<NP_STALE_MS) return;
   _npBusy[k]=true;
@@ -4078,38 +4077,44 @@ function _npEnsure(y,m){
   })().catch(e=>{ _npErr[k]={sid,at:Date.now(),msg:(e&&e.message)||'error'}; })
   .finally(()=>{ delete _npBusy[k]; if(_npPaneOn()&&state.year===y&&state.month===m) renderNP(); });
 }
-// ===== 專師班表雲端備份（2026-12-21 主任：飯店／醫院網路擋 Google 試算表時也要看得到）=====
-// 有裝置讀到試算表 → 存一份到 Firebase「erNpCache/年-月」（獨立節點，不會被完整版存檔整份蓋掉）；
-// 其他裝置讀不到 Google 時，用雲端這份。存成 JSON 字串，避免 Firebase 把 {1:…,2:…} 轉成陣列。
-let _npCloudAt={};   // k → 上次向雲端拿的時間（每 2 分鐘最多拿一次）
+// ===== 專師班表雲端備份（2026-12-21 主任：飯店／醫院網路、iPhone 主畫面 App 讀不到 Google 試算表時也要看得到）=====
+// 有裝置讀到試算表 → 存一份到 Firebase「erScheduleData/npCache/年-月」（跟醫師班表同一個節點，權限一樣）；
+// 完整版存檔時把 npCache 一起帶上，不會被整份覆蓋掉。讀不到 Google 的裝置就用雲端這份。
+// 存成 JSON 字串，避免 Firebase 把 {1:…,2:…} 轉成陣列。
+let _npCloudBlob={};     // 雲端 npCache：k → {at,data}
+let _npPushing={}, _npPushErr='';
 function _npCloudDb(){
-  try{ if(!_fbApp||!firebase.auth(_fbApp).currentUser) return null; return firebase.database(_fbApp).ref('erNpCache'); }catch(e){ return null; }
+  try{ if(!_fbRef||!_cloudReady) return null; return _fbRef.child('npCache'); }catch(e){ return null; }
 }
-function _npCloudPull(y,m){
-  const db=_npCloudDb(); if(!db) return;
-  const k=_npKey(y,m), now=Date.now();
-  if(_npCloudAt[k]&&now-_npCloudAt[k]<NP_STALE_MS) return;
-  _npCloudAt[k]=now;
-  db.child(k).once('value').then(snap=>{
-    const v=snap.val(); if(!v||typeof v.data!=='string') return;
-    const d=JSON.parse(v.data), cur=_npData[k];
-    if(!d||typeof d.at!=='number') return;
-    if(cur&&cur.at>=d.at) return;            // 本機的比較新就不用
-    _npData[k]=Object.assign(d,{src:'cloud'});
-    _npPersist();
-    if(_npPaneOn()&&state.year===y&&state.month===m) renderNP();
-  }).catch(e=>{ _npCloudAt[k+'_err']=(e&&e.code)||'err'; console.warn('npCloudPull',e); });
+function _npApplyCloud(blob){
+  _npCloudBlob=(blob&&typeof blob==='object')?blob:{};
+  let changed=false;
+  for(const k of Object.keys(_npCloudBlob)){
+    const v=_npCloudBlob[k]; if(!v||typeof v.data!=='string') continue;
+    let d=null; try{ d=JSON.parse(v.data); }catch(e){}
+    if(!d||typeof d.at!=='number') continue;
+    const cur=_npData[k];
+    if(cur&&cur.at>=d.at) continue;          // 本機的比較新就不用
+    _npData[k]=Object.assign(d,{src:'cloud'}); changed=true;
+  }
+  if(changed){ _npPersist(); if(_npPaneOn()) renderNP(); }
 }
 function _npCloudPush(k){
-  const db=_npCloudDb(), ent=_npData[k]; if(!db||!ent||!ent.ok) return;
-  const body=JSON.stringify({sid:ent.sid,ok:true,people:ent.people,days:ent.days});
-  if(ent._pushed===body) return;
-  db.child(k).once('value').then(snap=>{
-    const v=snap.val();
-    try{ if(v&&typeof v.data==='string'){ const o=JSON.parse(v.data); delete o.at;
-      if(JSON.stringify({sid:o.sid,ok:true,people:o.people,days:o.days})===body&&Date.now()-(v.at||0)<6*3600*1000){ ent._pushed=body; return; } } }catch(e){}
-    return db.child(k).set({at:ent.at,data:JSON.stringify(Object.assign({at:ent.at},JSON.parse(body)))}).then(()=>{ ent._pushed=body; });
-  }).catch(()=>{});
+  const db=_npCloudDb(), ent=_npData[k];
+  if(!db||!ent||!ent.ok||ent.src==='cloud'||_npPushing[k]) return;
+  const pick=o=>JSON.stringify({sid:o.sid,ok:true,people:o.people,days:o.days});
+  const body=pick(ent), v=_npCloudBlob[k];
+  try{ if(v&&typeof v.data==='string'&&pick(JSON.parse(v.data))===body&&Date.now()-(v.at||0)<6*3600*1000) return; }catch(e){}
+  const rec={at:ent.at,data:JSON.stringify(Object.assign({at:ent.at},JSON.parse(body)))};
+  _npPushing[k]=true;
+  db.child(k).set(rec).then(()=>{ _npCloudBlob[k]=rec; _npPushErr=''; })
+    .catch(e=>{ _npPushErr=(e&&(e.code||e.message))||'err'; })
+    .finally(()=>{ delete _npPushing[k]; if(_npPaneOn()) renderNP(); });
+}
+// 完整版整份存檔時帶上（只留最近 6 個月）
+function _npCloudForSave(){
+  const keys=Object.keys(_npCloudBlob).sort((a,b)=>{ const[ay,am]=a.split('-').map(Number),[by,bm]=b.split('-').map(Number); return (by*12+bm)-(ay*12+am); }).slice(0,6);
+  const o={}; keys.forEach(k=>o[k]=_npCloudBlob[k]); return o;
 }
 function _npTime(s,e){ const f=h=>`${String(h%24).padStart(2,'0')}:00`; return `${f(s)}-${f(e)}`; }
 function _npStamp(at){ const d=new Date(at),p=n=>String(n).padStart(2,'0'); return `${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; }
@@ -4172,7 +4177,7 @@ function renderNP(){
   let alert='';
   if(!sid) alert='<div class="np-alert">尚未設定專師班表試算表</div>';
   else if(!ent&&busy) alert='<div class="np-alert">專師班表讀取中…</div>';
-  else if(!ent&&err) alert=`<div class="np-alert err">讀不到專師班表（請確認網路，或試算表是否開放「知道連結的人可以檢視」）<span style="opacity:.6;font-size:.85em">［${_escHtml(err.msg||'')}${_npCloudDb()?'':'・雲端未連'}］</span></div>`;
+  else if(!ent&&err) alert=`<div class="np-alert err">讀不到專師班表（請確認網路，或試算表是否開放「知道連結的人可以檢視」）<span style="opacity:.6;font-size:.85em">［${_escHtml(err.msg||'')}${_npCloudDb()?(_npCloudBlob[k]?'':'・雲端無備份'):'・雲端未連'}］</span></div>`;
   else if(ent&&err) alert=`<div class="np-alert err">現在讀不到試算表，顯示 ${_npStamp(ent.at)} 讀到的班表</div>`;
   else if(ent&&ent.src==='cloud'&&busy) alert=`<div class="np-alert">先顯示雲端備份（${_npStamp(ent.at)}），正在讀最新的試算表…</div>`;
   else if(ent&&!ent.ok) alert=`<div class="np-alert">試算表還沒有 ${y}年${m+1}月 的專師班表</div>`;
@@ -4187,7 +4192,7 @@ function renderNP(){
       return (k===4?'<span class="legend-break"></span>':'')+`<span class="legend-item" onclick="toggleNpFilter(${i})" style="cursor:pointer;padding:2px 7px;border-radius:10px;border:1px solid ${sel?c:'transparent'};background:${sel?c+'28':'transparent'};font-weight:${sel?'700':'400'}"><span class="color-dot" style="background:${c}"></span>${_escHtml(p.name)}</span>`;
     }).join('')):'');
   if(document.body.classList.contains('mobile-view')) _syncStickyVars();   // 人名列高度可能變了（第一次讀到、換月）
-  const footTxt=ent?`專師班表 ${_npStamp(ent.at)} 更新`:'';
+  const footTxt=ent?`專師班表 ${_npStamp(ent.at)} 更新${ent.src==='cloud'?'（雲端備份）':(_npCloudBlob[k]?'・已備份雲端':(_npPushErr?'・雲端備份失敗 '+_npPushErr:''))}`:'';
   const foot=footTxt?`<div class="np-foot">${footTxt}</div>`:'';
   const depts=['內','外'].filter(dp=>people.some(p=>p.dept===dp)); // 當月沒有外科（或內科）專師就不畫那一排
   const todayStr=fmtDate(new Date().getFullYear(),new Date().getMonth(),new Date().getDate());
@@ -6429,7 +6434,7 @@ const LS_KEY='tienSheng_erSched_v1';
 // CLOUD SYNC (Firebase Realtime Database)
 // ============================================================
 const CLOUD_URL_KEY='tienSheng_cloudUrl';
-let _fbApp=null,_fbRef=null;
+let _fbApp=null,_fbRef=null,_lastAppliedTs=null;
 // 本裝置識別碼：雲端寫入時附上，收到自己的回音就略過（不再用時間盲區，避免漏收別台裝置的更新）
 const _clientId=Math.random().toString(36).slice(2)+Date.now().toString(36);
 // ===== 雲端寫入安全閥 =====
@@ -6541,9 +6546,12 @@ async function initCloud(url){
       if(typeof data._ts==='number') _lastKnownTs=data._ts;
       _cloudReady=true;                       // 收到第一個 snapshot 才開放寫入
       updateCloudStatus(true);                // 真正拿到資料才顯示「已連線」
-      try{ _npCloudPull(state.year,state.month); const nk=_npKey(state.year,state.month); if(_npData[nk]&&_npData[nk].src!=='cloud') _npCloudPush(nk); }catch(e){}   // 雲端連上了：拿雲端備份／把本機讀到的存上去
+      try{ _npApplyCloud(data.npCache); const nk=_npKey(state.year,state.month); if(_npData[nk]&&_npData[nk].src!=='cloud') _npCloudPush(nk); }catch(e){}   // 專師班表雲端備份：拿下來用／把本機讀到的存上去
       if(_leftoverDraft){ _cloudConflict=false; _settleLeftoverDraft(data); return; }   // 舊版草稿模式留下沒發布的草稿
+      const npOnly=(typeof data._ts==='number'&&data._ts===_lastAppliedTs);   // _ts 沒變＝只有專師備份變了，不必整份重套
+      if(typeof data._ts==='number') _lastAppliedTs=data._ts;
       if(data._client===_clientId) return;    // 自己寫入的回音，略過
+      if(npOnly) return;
       _cloudConflict=false;                   // 已收到對方最新資料，衝突解除
       applyCloudData(data);
     }, err=>{
@@ -6605,7 +6613,7 @@ function _cloudPayload(){
   return {
     doctors:state.doctors,schedule:state.schedule,preRequests:state.preRequests,
     holidays:[...state.holidays],lockedDays:[...state.lockedDays],lockedSlots:[...(state.lockedSlots||[])],year:state.year,month:state.month,
-    defaultSplit:state.defaultSplit,holidaySplit:state.holidaySplit,splitBalance:!!state.splitBalance,monthSplit:state.monthSplit||{},perfItems:state.perfItems||{},reporters:state.reporters||{},avoidPairs:state.avoidPairs||[],npSheet:state.npSheet||'',
+    defaultSplit:state.defaultSplit,holidaySplit:state.holidaySplit,splitBalance:!!state.splitBalance,monthSplit:state.monthSplit||{},perfItems:state.perfItems||{},reporters:state.reporters||{},avoidPairs:state.avoidPairs||[],npSheet:state.npSheet||'',npCache:_npCloudForSave(),
     idCnt:_idCnt,lockedMonths:[..._lockedMonths],completedMonths:[..._completedMonths],_ts:Date.now(),_client:_clientId
   };
 }
