@@ -153,6 +153,7 @@ body.mobile-view #header #btn-view-toggle{position:absolute;right:10px;bottom:7p
 .month-nav #month-label:hover{background:rgba(255,255,255,.16);}
 #tabs{background:#fff;border-bottom:2px solid #ddd;display:flex;flex-wrap:wrap;}
 .tab{padding:10px 16px;cursor:pointer;font-weight:500;color:#666;border-bottom:2px solid transparent;margin-bottom:-2px;font-size:13px;transition:color .15s,background .15s;}
+.cal-ico{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.25em;}.cal-ico svg{display:block;width:100%;height:100%;}
 .tab.active{color:#1a4a7a;border-bottom-color:#1a4a7a;font-weight:700;}
 .tab:hover{color:#1a4a7a;background:#f5f8fc;}
 #content{padding:10px;}
@@ -525,8 +526,8 @@ body.board-mode #np-mobile{padding-bottom:100px;}
 </div>
 
 <div id="tabs">
-  <div class="tab active" data-tab="schedule" onclick="switchTab('schedule')">📅 醫師班表</div>
-  <div class="tab" data-tab="np" onclick="switchTab('np')">🗓️ 專師班表</div>
+  <div class="tab active" data-tab="schedule" onclick="switchTab('schedule')"><span class="cal-ico" aria-hidden="true"></span> 醫師班表</div>
+  <div class="tab" data-tab="np" onclick="switchTab('np')"><span class="cal-ico np" aria-hidden="true"></span> 專師班表</div>
   <div class="tab" data-tab="doctors" data-pwa-hide onclick="switchTab('doctors')">👨‍⚕️ 醫師設定</div>
   <div class="tab" data-tab="prereq" onclick="switchTab('prereq')">📝 預假/預班</div>
   <div class="tab" data-tab="stats" onclick="switchTab('stats')">📈 統計報表</div>
@@ -837,8 +838,8 @@ body.board-mode #np-mobile{padding-bottom:100px;}
     <table class="man-tbl">
       <thead><tr><th>頁籤</th><th>內容</th></tr></thead>
       <tbody>
-        <tr><td>📅 醫師班表</td><td>月曆形式的排班主畫面</td></tr>
-        <tr><td>🗓️ 專師班表</td><td>專科護理師班表（唯讀，讀 Google 試算表）</td></tr>
+        <tr><td><span class="cal-ico" aria-hidden="true"></span> 醫師班表</td><td>月曆形式的排班主畫面</td></tr>
+        <tr><td><span class="cal-ico np" aria-hidden="true"></span> 專師班表</td><td>專科護理師班表（唯讀，讀 Google 試算表）</td></tr>
         <tr><td>👨‍⚕️ 醫師設定</td><td>新增、編輯醫師資料與偏好</td></tr>
         <tr><td>📝 預假/預班</td><td>登錄醫師預定假日或預定上班</td></tr>
         <tr><td>📈 統計報表</td><td>各醫師時數、點值、班次統計</td></tr>
@@ -920,7 +921,7 @@ body.board-mode #np-mobile{padding-bottom:100px;}
   <!-- 3-1 專師班表 -->
   <div class="man-sec" id="man-np">
     <h3>3-1. 專師班表</h3>
-    <p>「🗓️ 專師班表」顯示急診專科護理師的班，<strong>只能看、不能改</strong>，直接讀專師班表的 Google 試算表（每月一張「1月」…「12月」分頁）。試算表改了，這裡在切換月份、重新打開或約 2 分鐘後就跟著更新。專師不用預假／預班，也不列入統計報表。</p>
+    <p>「<span class="cal-ico np" aria-hidden="true"></span> 專師班表」顯示急診專科護理師的班，<strong>只能看、不能改</strong>，直接讀專師班表的 Google 試算表（每月一張「1月」…「12月」分頁）。試算表改了，這裡在切換月份、重新打開或約 2 分鐘後就跟著更新。專師不用預假／預班，也不列入統計報表。</p>
     <ul>
       <li>手機一天一張卡、電腦一天一格：上排內科、下排外科，左邊白班、右邊夜班；那個時段沒有人顯示「空缺」。當月沒有外科（或內科）專師的，那一排不顯示。</li>
       <li>格子填 <strong>0820</strong>＝08:00-20:00、<strong>2008</strong>＝20:00-08:00，其他 4 碼（例 0816、2004）照起訖時間顯示；OFF、特、補8 等假別不顯示；姓名下面那一列（費4、晨會…）不讀。</li>
@@ -6352,6 +6353,21 @@ function _gotoMonth(y,m){
   document.getElementById('month-picker').style.display='none';
   setViewMonth(y,m);
 }
+// 分頁上的日曆圖示：📅 表情符號的圖案固定是 7/17，改成自己畫、顯示今天的日期
+let _calIcoKey='';
+function updateCalIcons(){
+  const d=new Date(), m=d.getMonth()+1, day=d.getDate(), key=m+'/'+day;
+  if(key===_calIcoKey) return;
+  _calIcoKey=key;
+  document.querySelectorAll('.cal-ico').forEach(el=>{
+    const c=el.classList.contains('np')?'#1f8a70':'#d64541';
+    el.innerHTML=`<svg viewBox="0 0 32 32" font-family="-apple-system,'Helvetica Neue',Arial,sans-serif" text-anchor="middle"><rect x="1.5" y="1.5" width="29" height="29" rx="5" fill="#fff" stroke="#b5bcc5"/><path d="M1.5 11.5V6.5a5 5 0 0 1 5-5h19a5 5 0 0 1 5 5v5z" fill="${c}"/><text x="16" y="9.8" font-size="9" font-weight="700" fill="#fff">${m}月</text><text x="16" y="27" font-size="17" font-weight="700" fill="#222">${day}</text></svg>`;
+  });
+}
+updateCalIcons();
+setInterval(updateCalIcons,60000);  // 跨過午夜自動換日
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) updateCalIcons(); });
+
 function switchTab(name){
   // 改用 data-tab 明確對應，不再靠 .tab 的 DOM 索引去對一個手寫的 names 陣列
   //（原陣列含 'personal' 但頁面沒有第 6 個 .tab 按鈕，日後增刪分頁即錯位）
