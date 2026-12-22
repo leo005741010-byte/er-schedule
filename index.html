@@ -38,6 +38,17 @@ body{font-family:'Microsoft JhengHei','微軟正黑體',Arial,sans-serif;backgro
 #ms-monthbar button:active{background:rgba(255,255,255,.36);}
 #ms-monthbar .mb-label{font-size:18px;font-weight:800;letter-spacing:1px;white-space:nowrap;}
 body.board-mode #ms-monthbar{display:flex;}
+/* 2026-12-22 主任回報：統計報表的月份列離螢幕底太高。iPhone 主畫面 App（black-translucent）的已知問題：
+   系統給的畫面高度少了一條狀態列（約 62px），內容比一頁短的分頁尤其會發生，bottom:0 就停在半空。
+   1) 頁面至少撐到整個螢幕高（100vh），讓 iPhone 用完整高度排版。
+   2) 若仍少一截（_syncBottomGap 量到 → bottom-gap）：那一條網頁畫不進去，只能塗底色 →
+      塗成月份列同色接到底，並拿掉月份列重複預留的底部安全區，按鈕往下移。 */
+@supports (-webkit-touch-callout:none){
+  @media (display-mode:standalone){html{min-height:100vh;}}
+}
+html.bottom-gap{background:#1a4a7a;}
+html.bottom-gap body{min-height:100vh;}
+html.bottom-gap #ms-monthbar{padding-bottom:8px;}
 /* 2026-12-19 主任要求：App 的統計報表不要上方月份／重新計算／匯出 CSV 那一塊，月份改用底部月份列（同醫師班表） */
 body.view-only.mobile-view #stats-toolbar{display:none !important;}
 body.board-mode #tab-stats{padding-bottom:100px;}
@@ -3715,6 +3726,22 @@ function _msTabsTop(){
   const v=parseFloat(getComputedStyle(tb).top);
   return isNaN(v)?0:v;
 }
+// iPhone 主畫面 App：畫面高度比螢幕少一條狀態列時加上 bottom-gap（見 CSS #ms-monthbar 說明），恢復正常就拿掉
+function _syncBottomGap(){
+  if(window.navigator.standalone!==true) return;
+  const ae=document.activeElement;
+  if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;   // 鍵盤開著時高度不準
+  const portrait=window.innerHeight>window.innerWidth;
+  const gap=screen.height-window.innerHeight;
+  document.documentElement.classList.toggle('bottom-gap',
+    portrait&&document.body.classList.contains('board-mode')&&gap>=20&&gap<=100);
+}
+window.addEventListener('DOMContentLoaded',()=>{
+  let t; const later=()=>{ clearTimeout(t); t=setTimeout(_syncBottomGap,200); };
+  ['resize','pageshow','scroll'].forEach(ev=>window.addEventListener(ev,later,{passive:true}));
+  ['click','focusout','visibilitychange'].forEach(ev=>document.addEventListener(ev,later,{passive:true}));
+  later(); setTimeout(_syncBottomGap,1500);
+});
 function _msMinScroll(){
   const hdr=document.getElementById('header'), ct=document.getElementById('content'), bn=document.getElementById('lock-banner');
   const pad=ct?(parseFloat(getComputedStyle(ct).paddingTop)||0):0;
