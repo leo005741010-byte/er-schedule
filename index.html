@@ -4040,7 +4040,7 @@ function renderMobileSchedule(){
 // ⚠ gviz 會依「多數」猜欄位型別：B 欄因為有 2026、1 和備註列的 0，常被猜成數字欄，
 //   姓名就變成空白 → 這時把「年」「月」那幾列當表頭再讀一次，B 欄就是文字了。
 // ============================================================
-const NP_APP_VER='1221d';            // 版本代號：讀不到時顯示在紅框裡，方便確認手機是不是最新版
+const NP_APP_VER='1225a';            // 版本代號：讀不到時顯示在紅框裡，方便確認手機是不是最新版
 const NP_LS_KEY='tienSheng_npSched';   // 只存解析後的班（姓名＋上班時間），讀不到時顯示上次讀到的
 const NP_STALE_MS=2*60*1000;           // 超過 2 分鐘再打開／切月就重新讀
 const NP_COLORS=['#d81b60','#8e24aa','#1e88e5','#00897b','#2e7d32','#ef6c00','#6d4c41','#3949ab','#9e9d24','#546e7a'];
@@ -4061,11 +4061,16 @@ function _npIds(){ const own=_npSheetId().split(/[\s,]+/).filter(Boolean);
   return NP_BUILTIN_SHEETS.filter(id=>!own.includes(id)).concat(own); }
 function _npKey(y,m){ return `${y}-${m}`; }
 function _npPaneOn(){ const p=document.getElementById('tab-np'); return !!p&&p.classList.contains('active'); }
+// 要存哪幾個月（最多 6 個）：離「今天這個月」最近的優先，正在看的月份一定留。
+// 2026-12-25 修：以前留「最新的 6 個月」，隔年的月份被看過 6 個以上時，今年 12 月一讀回來就被丟掉 → 無限重讀、永遠「讀取中」
+function _npKeepKeys(obj){
+  const t=new Date(), now=t.getFullYear()*12+t.getMonth(), cur=_npKey(state.year,state.month);
+  const dist=k=>{ if(k===cur) return -1; const[y,m]=k.split('-').map(Number); return Math.abs(y*12+m-now); };
+  return Object.keys(obj).sort((a,b)=>dist(a)-dist(b)).slice(0,6);
+}
 function _npPersist(){
   try{
-    const keys=Object.keys(_npData).sort((a,b)=>{ const[ay,am]=a.split('-').map(Number),[by,bm]=b.split('-').map(Number); return (by*12+bm)-(ay*12+am); });
-    const keep={}; keys.slice(0,6).forEach(k=>keep[k]=_npData[k]); // 只留最近 6 個月
-    _npData=keep;
+    const keep={}; _npKeepKeys(_npData).forEach(k=>keep[k]=_npData[k]);   // 只限制存檔的量，記憶體裡讀到的不丟
     localStorage.setItem(NP_LS_KEY,JSON.stringify(keep));
   }catch(e){}
 }
@@ -4225,10 +4230,9 @@ function _npCloudPush(k){
     .catch(e=>{ _npPushErr=(e&&(e.code||e.message))||'err'; })
     .finally(()=>{ delete _npPushing[k]; if(_npPaneOn()) renderNP(); });
 }
-// 完整版整份存檔時帶上（只留最近 6 個月）
+// 完整版整份存檔時帶上（只留離現在最近的 6 個月）
 function _npCloudForSave(){
-  const keys=Object.keys(_npCloudBlob).sort((a,b)=>{ const[ay,am]=a.split('-').map(Number),[by,bm]=b.split('-').map(Number); return (by*12+bm)-(ay*12+am); }).slice(0,6);
-  const o={}; keys.forEach(k=>o[k]=_npCloudBlob[k]); return o;
+  const o={}; _npKeepKeys(_npCloudBlob).forEach(k=>o[k]=_npCloudBlob[k]); return o;
 }
 function _npTime(s,e){ const f=h=>`${String(h%24).padStart(2,'0')}:00`; return `${f(s)}-${f(e)}`; }
 function _npStamp(at){ const d=new Date(at),p=n=>String(n).padStart(2,'0'); return `${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; }
