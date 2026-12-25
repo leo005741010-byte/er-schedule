@@ -42,7 +42,7 @@ body.board-mode #ms-monthbar{display:flex;}
 body.view-only.mobile-view #stats-toolbar{display:none !important;}
 body.board-mode #tab-stats{padding-bottom:100px;}
 /* 2026-12-19 主任要求：App 統計報表下方只留「楊天每位醫師時數」，點值說明／特殊項目說明／違規／提醒都不列 */
-body.view-only.mobile-view #stats-pt-note,body.view-only.mobile-view #stats-special,body.view-only.mobile-view #stats-violations{display:none !important;}
+body.view-only.mobile-view #stats-vac,body.view-only.mobile-view #stats-pt-note,body.view-only.mobile-view #stats-special,body.view-only.mobile-view #stats-violations{display:none !important;}
 #stats-yt-m{display:none;}
 body.view-only.mobile-view #stats-yt-m{display:block;margin-top:8px;background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.1);
   padding:6px 10px;font-size:13px;color:#37474f;line-height:1.6;}
@@ -674,6 +674,7 @@ body.board-mode #np-mobile{padding-bottom:100px;}
             <th colspan="2" style="background:#00695c">16:00–02:00</th>
             <th colspan="2" style="background:#4527a0">02:00–08:00</th>
             <th rowspan="2" id="stats-icu-th" style="background:#00838f">ICU點值</th>
+            <th rowspan="2" id="stats-vac-th" style="background:#b45309">空班點值</th>
             <th rowspan="2" style="background:#6a1b9a">績效點值</th>
             <th rowspan="2">急診總時數</th>
             <th rowspan="2">總點值</th>
@@ -700,8 +701,10 @@ body.board-mode #np-mobile{padding-bottom:100px;}
       <strong style="color:#1a4a7a">點值說明（每小時）：</strong>
       08-16 平日 <b>1</b> ／ 假日 <b>1.2</b>　｜　16-02 平日 <b>1.2</b> ／ 假日 <b>1.4</b>　｜　02-08 平日 <b>1.6</b> ／ 假日 <b>1.8</b>
       <div id="stats-icu-note" style="margin-top:4px;color:#00838f"><strong>ICU 加點：</strong>2026 年 10、11 月，額外班次類型選「ICU」者每班固定 <b>2 點</b>，列在「ICU點值」欄；ICU 時數不計入「急診總時數」，但點值<b>已含</b>在「總點值」內（匯出的醫師時數 CSV 亦同）。</div>
+      <div id="stats-vac-note" style="margin-top:4px;color:#b45309"><strong>空班點值：</strong>2027 年 1 月起，班表有空班或時段沒補滿時，該時段點值由當時在急診上班的醫師（含中天）<b>逐小時平分</b>，列在「空班點值」欄；不計時數與班數，但<b>已含</b>在「總點值」內。</div>
       <div style="margin-top:4px;color:#6a1b9a"><strong>績效加點：</strong>按上方「🏆 績效點值」自訂當月績效項目與點值、勾選達成的專任醫師，小計列在「績效點值」欄；<b>每月各自獨立</b>，不計時數與班數，但點值<b>已含</b>在「總點值」內（匯出的醫師時數 CSV 亦同）。</div>
     </div>
+    <div id="stats-vac"></div>
     <div id="stats-perf" style="margin-top:10px;"></div>
     <div id="stats-special" style="margin-top:10px;"></div>
     <div id="stats-violations" style="margin-top:10px;"></div>
@@ -944,6 +947,7 @@ body.board-mode #np-mobile{padding-bottom:100px;}
         <tr><td>16-02 平/假</td><td>16:00–02:00 時段的平日/假日時數</td></tr>
         <tr><td>02-08 平/假</td><td>02:00–08:00 時段的平日/假日時數</td></tr>
         <tr><td>ICU點值</td><td><strong>只有 2026 年 10、11 月</strong>：額外班次類型選「ICU」者每班固定 2 點，本欄為當月 ICU 點數小計。<strong>12 月起沒有 ICU 班</strong>，不再加點，統計報表、匯出與醫師時數 CSV 都不再有這欄</td></tr>
+        <tr><td>空班點值</td><td><strong>2027 年 1 月起</strong>：班表有空班或時段沒補滿時，該時段點值由當時在急診上班的醫師（含中天）<b>逐小時平分</b>（例：08-20 空班，同時有 08-20 與中天 10-22 → 08-10 一人全拿、10-20 兩人對分）。不計時數與班數，已含在總點值</td></tr>
         <tr><td>績效點值</td><td>按統計報表上方「🏆 績效點值」自訂的當月績效加點（人工輸入，<strong>每月各自獨立</strong>），不計時數與班數</td></tr>
         <tr><td>急診總時數</td><td>左邊六個時段總和（ICU／楊天／病房的時數不計入）</td></tr>
         <tr><td>總點值</td><td>依時段與假日加權計算的點數，<strong>已含績效點值（2026 年 10、11 月另含 ICU 點值）</strong>。匯出的醫師時數 CSV 的「點值」欄同樣已含，另有「其中績效點」欄可對帳（10、11 月多一欄「其中ICU點」）。</td></tr>
@@ -1700,6 +1704,87 @@ function calcSlotPoints(slot, split, startDate){
   let pts=0;
   for(let h=s;h<e;h++) pts+=_hourRate(h,holToday,holNext);
   return Math.round(pts*10)/10;
+}
+
+// ===== 空班點值平分（主任 2026-12-25）=====
+// 班表有空班、或某時段沒人補滿時，那幾個小時的點值「丟出來」，由同一小時在急診上班的醫師平分。
+// ・空班＝主白/早班/小夜/大夜沒排人，或中天加班空格；時段照該格時間（自訂時間優先）。
+// ・沒補滿＝有排人但時間改短，使該小時人數低於原定班表（主白＋早班＋小夜＋大夜的標準時段）又沒有別班或中天補上。
+// ・逐小時平分：例 08-20 空班，同時有 08-20 與中天 10-22 → 08-10 一人全拿、10-20 兩人對分。
+// ・上班的人含中天；楊天/ICU/病房不在急診，不分。只加點值，不加時數與班數。
+// ・整天都還沒排的日子不算；那個小時一個人都沒有就沒人可分（列在明細的「未分出」）。
+// ⚠ 只從 VAC_POINT_START 起算，之前月份的點值不變。醫師薪資 App 的 calcSchedPoints 若直接讀班表，要同步加這段。
+const VAC_POINT_START='2027-01-01';
+function vacPointMonth(y,m){ return `${y}-${String(m+1).padStart(2,'0')}`>=VAC_POINT_START.slice(0,7); }
+function _vacRange(t){
+  const mm=(t||'').match(/^(\d{1,2})-(\d{1,2})$/); if(!mm) return null;
+  const s=parseInt(mm[1]); let e=parseInt(mm[2]); if(e<=s) e+=24;
+  return {s,e};
+}
+// 某日所有急診班段（含空班 docId=''），off＝換算到基準日的小時位移
+function _vacSegs(d,off){
+  const ds=state.schedule[d]||{}, sp=ds.split||defaultSplitFor(d), out=[];
+  if(!SLOTS.some(sl=>ds[sl])) return out;   // 整天還沒排
+  for(const sl of SLOTS){
+    const ct=ds.customTimes&&ds.customTimes[sl];
+    const r=ct?_vacRange(ct):slotRange(sl,sp); if(!r) continue;
+    out.push({s:r.s+off,e:r.e+off,docId:ds[sl]||'',name:sl});
+  }
+  for(const ex of (ds.extras||[])){
+    if(isSpecialKind(ex.kind)) continue;
+    const r=_vacRange(ex.timeRange); if(!r) continue;
+    out.push({s:r.s+off,e:r.e+off,docId:ex.docId||'',name:'中天'});
+  }
+  return out;
+}
+// 回傳 {map:{醫師id:點數}, days:[{date,label,pts,left,share:{醫師id:點數}}]}
+function vacancyPoints(y,m){
+  const map={}, days=[];
+  if(!vacPointMonth(y,m)) return {map,days};
+  for(const d of monthDates(y,m)){
+    const own=_vacSegs(d,0); if(!own.length) continue;
+    const segs=own.concat(_vacSegs(addDays(d,-1),-24),_vacSegs(addDays(d,1),24));
+    const sp=(state.schedule[d]||{}).split||defaultSplitFor(d);
+    const std=SLOTS.map(sl=>slotRange(sl,sp));
+    const holToday=isHoliday(d), holNext=isHoliday(addDays(d,1));
+    const at=(r,h)=>h>=r.s&&h<r.e;
+    const share={}, labels=[]; let pts=0,left=0;
+    const give=(h,n)=>{
+      const p=_hourRate(h,holToday,holNext)*n; pts+=p;
+      const on=[...new Set(segs.filter(x=>x.docId&&at(x,h)).map(x=>x.docId))];
+      if(!on.length){ left+=p; return; }
+      for(const id of on) share[id]=(share[id]||0)+p/on.length;
+    };
+    const hh=h=>String(h%24).padStart(2,'0');
+    for(const v of own) if(!v.docId){
+      for(let h=v.s;h<v.e;h++) give(h,1);
+      labels.push(`${v.name} ${hh(v.s)}-${hh(v.e)} 空班`);
+    }
+    let gs=null;
+    for(let h=8;h<=32;h++){
+      const n=h<32?std.filter(r=>at(r,h)).length-segs.filter(x=>at(x,h)).length:0;
+      if(n>0){ give(h,n); if(gs===null) gs=h; }
+      else if(gs!==null){ labels.push(`${hh(gs)}-${hh(h)} 沒補滿`); gs=null; }
+    }
+    if(!labels.length) continue;
+    for(const id in share) map[id]=(map[id]||0)+share[id];
+    days.push({date:d,label:labels.join('、'),pts,left,share});
+  }
+  return {map,days};
+}
+// 併進統計用的 st（統計報表／醫師時數 CSV／單檔 HTML 三處共用）
+function applyVacancyPoints(st,y,m){
+  const r=vacancyPoints(y,m);
+  for(const id in r.map) if(st[id]){ st[id].vacPts=r.map[id]; st[id].pts+=r.map[id]; }
+  return r;
+}
+function vacancyDetailHTML(r){
+  if(!r.days.length) return '';
+  const f=x=>(Math.round(x*100)/100);
+  return `<div style="margin-top:8px;border:1px solid #ffcc80;border-radius:6px;padding:8px 12px;font-size:12px;color:#8a4b00">
+    <strong>🕳 空班點值明細（由當時上班的醫師逐小時平分，已計入總點值）</strong>${r.days.map(x=>
+      `<div style="margin-top:3px">・${x.date.slice(5).replace('-','/')} ${x.label}，共 ${f(x.pts)} 點：${
+        Object.keys(x.share).map(id=>`${_escHtml(getDocName(id))} ${f(x.share[id])}`).join('、')||'無人可分'}${x.left>0?`（未分出 ${f(x.left)}）`:''}</div>`).join('')}</div>`;
 }
 
 // （已移除 dead code：zoneHours()。全檔無任何呼叫，且其假日判定與正式使用的
@@ -5348,7 +5433,7 @@ function renderStats(){
   const st={};
   for(const doc of state.doctors){
     const prev=getLastAssigned(doc.id,dates[0],state.schedule);
-    st[doc.id]={w816:0,h816:0,w1602:0,h1602:0,w028:0,h028:0,pts:0,icuPts:0,perfPts:0,cnt:0,shifts:0,lastSlot:prev?prev.slot:null,lastWork:prev?prev.date:null,consecMax:0};
+    st[doc.id]={w816:0,h816:0,w1602:0,h1602:0,w028:0,h028:0,pts:0,icuPts:0,perfPts:0,vacPts:0,cnt:0,shifts:0,lastSlot:prev?prev.slot:null,lastWork:prev?prev.date:null,consecMax:0};
   }
 
   for(const dateStr of dates){
@@ -5399,15 +5484,20 @@ function renderStats(){
       if(worked){cur++;s.consecMax=Math.max(s.consecMax,cur);}else cur=0;
     }
   }
+  const vac=applyVacancyPoints(st,_statsYear,_statsMonth); // 空班點值：當時上班的人平分
   applyPerfPoints(st,_statsYear,_statsMonth); // 人工輸入的績效點值：併入總點值（不影響時數/班數）
   // 「ICU點值」欄只在 2026-10、11 月顯示（12 月起沒有 ICU 班）；表頭與下方說明跟著藏
   const showIcu=icuPointMonth(_statsYear,_statsMonth);
+  const showVac=vacPointMonth(_statsYear,_statsMonth);
+  { const vt=document.getElementById('stats-vac-th'); if(vt) vt.style.display=showVac?'':'none';
+    const vn=document.getElementById('stats-vac-note'); if(vn) vn.style.display=showVac?'':'none';
+    const vd=document.getElementById('stats-vac'); if(vd) vd.innerHTML=vacancyDetailHTML(vac); }
   { const th=document.getElementById('stats-icu-th'); if(th) th.style.display=showIcu?'':'none';
     const nt=document.getElementById('stats-icu-note'); if(nt) nt.style.display=showIcu?'':'none'; }
 
   const WD='background:#dbeafe', HD='background:#fef9c3';
   let totW816=0,totH816=0,totW1602=0,totH1602=0,totW028=0,totH028=0,totPts=0;
-  let totIcuPts=0, totPerfPts=0;
+  let totIcuPts=0, totPerfPts=0, totVacPts=0;
   // 手機卡片：時段×平假日的小表＋總時數／總點值＋班數等
   const smV=v=>v?v:'–';
   const smGrid=(a,b,c,d,e,f)=>`<div class="sm-grid">
@@ -5419,8 +5509,8 @@ function renderStats(){
   const rows=statsDocsOrdered().map(doc=>{
     const s=st[doc.id];
     const totalH=s.w816+s.h816+s.w1602+s.h1602+s.w028+s.h028;
-    if(_docRetired(doc)&&!totalH&&!s.cnt&&!s.icuPts&&!s.perfPts) return '';   // 已不來的醫師：當月沒班就不列
-    const ex=[showIcu&&s.icuPts?`<span style="color:#00838f">ICU ${s.icuPts}</span>`:'', s.perfPts?`<span style="color:#6a1b9a">績效 ${Math.round(s.perfPts*10)/10}</span>`:''].filter(Boolean).join('　');
+    if(_docRetired(doc)&&!totalH&&!s.cnt&&!s.icuPts&&!s.perfPts&&!s.vacPts) return '';   // 已不來的醫師：當月沒班就不列
+    const ex=[s.vacPts?`<span style="color:#b45309">空班 ${s.vacPts.toFixed(1)}</span>`:'', showIcu&&s.icuPts?`<span style="color:#00838f">ICU ${s.icuPts}</span>`:'', s.perfPts?`<span style="color:#6a1b9a">績效 ${Math.round(s.perfPts*10)/10}</span>`:''].filter(Boolean).join('　');
     mCards.push(`<div class="sm-card">
       <div class="sm-top"><span class="sm-name"><span class="color-dot" style="background:${doc.color}"></span>${doc.name}</span>
         <span class="sm-sum"><b>${totalH}</b>h　<b>${s.pts.toFixed(1)}</b>點</span></div>
@@ -5429,13 +5519,14 @@ function renderStats(){
       ${ex?`<div class="sm-extra">${ex}</div>`:''}
     </div>`);
     totW816+=s.w816; totH816+=s.h816; totW1602+=s.w1602; totH1602+=s.h1602;
-    totW028+=s.w028; totH028+=s.h028; totPts+=s.pts; totIcuPts+=s.icuPts; totPerfPts+=s.perfPts;
+    totW028+=s.w028; totH028+=s.h028; totPts+=s.pts; totIcuPts+=s.icuPts; totPerfPts+=s.perfPts; totVacPts+=s.vacPts;
     return `<tr>
       <td style="text-align:left;white-space:nowrap"><span class="color-dot" style="background:${doc.color};vertical-align:middle;margin-right:4px"></span>${doc.name}</td>
       <td style="${WD}">${s.w816||'-'}</td><td style="${HD}">${s.h816||'-'}</td>
       <td style="${WD}">${s.w1602||'-'}</td><td style="${HD}">${s.h1602||'-'}</td>
       <td style="${WD}">${s.w028||'-'}</td><td style="${HD}">${s.h028||'-'}</td>
       ${showIcu?`<td style="color:#00838f">${s.icuPts||'-'}</td>`:''}
+      ${showVac?`<td style="color:#b45309">${s.vacPts?s.vacPts.toFixed(1):'-'}</td>`:''}
       <td style="color:#6a1b9a">${s.perfPts?(Math.round(s.perfPts*10)/10):'-'}</td>
       <td><strong>${totalH}</strong></td>
       <td><strong>${s.pts.toFixed(1)}</strong></td>
@@ -5451,6 +5542,7 @@ function renderStats(){
     <td style="${WD}">${totW1602||'-'}</td><td style="${HD}">${totH1602||'-'}</td>
     <td style="${WD}">${totW028||'-'}</td><td style="${HD}">${totH028||'-'}</td>
     ${showIcu?`<td style="color:#00838f">${totIcuPts||'-'}</td>`:''}
+    ${showVac?`<td style="color:#b45309">${totVacPts?totVacPts.toFixed(1):'-'}</td>`:''}
     <td style="color:#6a1b9a">${totPerfPts?(Math.round(totPerfPts*10)/10):'-'}</td>
     <td><strong>${totH}</strong></td>
     <td><strong>${totPts.toFixed(1)}</strong></td>
@@ -5463,7 +5555,7 @@ function renderStats(){
       <div class="sm-top"><span class="sm-name">📊 合計</span>
         <span class="sm-sum"><b>${totH}</b>h　<b>${totPts.toFixed(1)}</b>點</span></div>
       ${smGrid(totW816,totH816,totW1602,totH1602,totW028,totH028)}
-      ${(showIcu&&totIcuPts)||totPerfPts?`<div class="sm-extra">${showIcu&&totIcuPts?`<span style="color:#00838f">ICU ${totIcuPts}</span>　`:''}${totPerfPts?`<span style="color:#6a1b9a">績效 ${Math.round(totPerfPts*10)/10}</span>`:''}</div>`:''}
+      ${(showIcu&&totIcuPts)||totPerfPts||totVacPts?`<div class="sm-extra">${totVacPts?`<span style="color:#b45309">空班 ${totVacPts.toFixed(1)}</span>　`:''}${showIcu&&totIcuPts?`<span style="color:#00838f">ICU ${totIcuPts}</span>　`:''}${totPerfPts?`<span style="color:#6a1b9a">績效 ${Math.round(totPerfPts*10)/10}</span>`:''}</div>`:''}
     </div>`; }
 
   const fullDocs=state.doctors.filter(d=>d.type==='full');
@@ -6641,7 +6733,7 @@ function exportShiftCSV(){
 function exportDoctorHoursCSV(){
   const dates=monthDates(_statsYear,_statsMonth);
   const st={};
-  for(const doc of state.doctors) st[doc.id]={w816:0,h816:0,w1602:0,h1602:0,w028:0,h028:0,pts:0,icuPts:0,perfPts:0,cnt:0};
+  for(const doc of state.doctors) st[doc.id]={w816:0,h816:0,w1602:0,h1602:0,w028:0,h028:0,pts:0,icuPts:0,perfPts:0,vacPts:0,cnt:0};
   for(const dateStr of dates){
     const ds=state.schedule[dateStr]||{};
     const sp=ds.split||defaultSplitFor(dateStr);
@@ -6669,17 +6761,19 @@ function exportDoctorHoursCSV(){
       _addZone(s,sh,eh,dateStr); s.pts+=calcCustomPoints(ex.timeRange,dateStr); s.cnt++;
     }
   }
+  applyVacancyPoints(st,_statsYear,_statsMonth); // 空班點值：與統計報表同一支算法
+  const showVac=vacPointMonth(_statsYear,_statsMonth);
   applyPerfPoints(st,_statsYear,_statsMonth); // 績效點值：與統計報表同一支算法
   // 「點值」欄已含 ICU 加點與績效加點；另開「其中ICU點」「其中績效點」兩欄方便對帳。
   // ⚠ 欄名「總時數」「點值」刻意不改：薪資系統 parsePointsCSV 用 /^點值$/、/^總時數$/ 找欄，改了會讀不到。
   // 「其中ICU點」欄只有 2026-10、11 月才放（12 月起沒有 ICU 班）；薪資系統照欄名找欄，少一欄不影響。
   const showIcu=icuPointMonth(_statsYear,_statsMonth);
-  const rows=[['醫師','白班(8-16)','小夜(16-02)','大夜(02-08)','總時數','點值','班次數',...(showIcu?['其中ICU點']:[]),'其中績效點']];
+  const rows=[['醫師','白班(8-16)','小夜(16-02)','大夜(02-08)','總時數','點值','班次數',...(showIcu?['其中ICU點']:[]),'其中績效點',...(showVac?['其中空班點']:[])]];
   for(const doc of docsOrdered()){
     const s=st[doc.id];
     const wDay=s.w816+s.h816, wEve=s.w1602+s.h1602, wNight=s.w028+s.h028;
     const totalH=wDay+wEve+wNight;
-    rows.push([doc.name,wDay,wEve,wNight,totalH,s.pts.toFixed(1),s.cnt,...(showIcu?[s.icuPts||0]:[]),s.perfPts||0]);
+    rows.push([doc.name,wDay,wEve,wNight,totalH,s.pts.toFixed(1),s.cnt,...(showIcu?[s.icuPts||0]:[]),s.perfPts||0,...(showVac?[s.vacPts.toFixed(1)]:[])]);
   }
   // 換行改用 \r\n，與班表 CSV 一致。
   // 薪資系統（急診\程式\醫師薪資\index.html 的 parsePointsCSV）以 /\r?\n/ 分行，吃得下 \r\n。
@@ -6754,7 +6848,7 @@ function generatePDF(){
   const st={};
   for(const doc of state.doctors){
     const prev=getLastAssigned(doc.id,dates[0],state.schedule);
-    st[doc.id]={w816:0,h816:0,w1602:0,h1602:0,w028:0,h028:0,pts:0,icuPts:0,perfPts:0,cnt:0,shifts:0,lastSlot:prev?prev.slot:null,lastWork:prev?prev.date:null,consecMax:0};
+    st[doc.id]={w816:0,h816:0,w1602:0,h1602:0,w028:0,h028:0,pts:0,icuPts:0,perfPts:0,vacPts:0,cnt:0,shifts:0,lastSlot:prev?prev.slot:null,lastWork:prev?prev.date:null,consecMax:0};
   }
   for(const dateStr of dates){
     const ds=state.schedule[dateStr]||{};
@@ -6794,6 +6888,7 @@ function generatePDF(){
       if(worked){cur++;s.consecMax=Math.max(s.consecMax,cur);}else cur=0;
     }
   }
+  const vac=applyVacancyPoints(st,y,m), showVac=vacPointMonth(y,m); // 空班點值：當時上班的人平分
   applyPerfPoints(st,y,m); // 人工輸入的績效點值：併入總點值（與統計報表同一支算法）
   // 績效明細（單檔 HTML 也附上，才知道點值怎麼來的）
   const _perfItems=perfItemsOf(y,m).filter(it=>(Number(it.pts)||0)&&(it.docs||[]).length);
@@ -6812,7 +6907,7 @@ function generatePDF(){
       <td style="background:#dbeafe">${s.w816||'-'}</td><td style="background:#fef9c3">${s.h816||'-'}</td>
       <td style="background:#dbeafe">${s.w1602||'-'}</td><td style="background:#fef9c3">${s.h1602||'-'}</td>
       <td style="background:#dbeafe">${s.w028||'-'}</td><td style="background:#fef9c3">${s.h028||'-'}</td>
-      ${showIcu?`<td>${s.icuPts||'-'}</td>`:''}<td>${s.perfPts?(Math.round(s.perfPts*10)/10):'-'}</td><td><b>${totalH}</b></td><td><b>${s.pts.toFixed(1)}</b></td><td>${s.cnt}</td><td>${s.shifts}</td><td>${s.consecMax}天</td>
+      ${showIcu?`<td>${s.icuPts||'-'}</td>`:''}${showVac?`<td>${s.vacPts?s.vacPts.toFixed(1):'-'}</td>`:''}<td>${s.perfPts?(Math.round(s.perfPts*10)/10):'-'}</td><td><b>${totalH}</b></td><td><b>${s.pts.toFixed(1)}</b></td><td>${s.cnt}</td><td>${s.shifts}</td><td>${s.consecMax}天</td>
     </tr>`;
   }).join('');
 
@@ -6883,7 +6978,7 @@ function generatePDF(){
       <th colspan="2" style="background:#1565c0">08:00–16:00</th>
       <th colspan="2" style="background:#00695c">16:00–02:00</th>
       <th colspan="2" style="background:#4527a0">02:00–08:00</th>
-      ${showIcu?'<th rowspan="2">ICU點值</th>':''}<th rowspan="2">績效點值</th><th rowspan="2">急診總時數</th><th rowspan="2">總點值</th><th rowspan="2">急診總班數</th><th rowspan="2">轉班次</th><th rowspan="2">最長連班</th>
+      ${showIcu?'<th rowspan="2">ICU點值</th>':''}${showVac?'<th rowspan="2">空班點值</th>':''}<th rowspan="2">績效點值</th><th rowspan="2">急診總時數</th><th rowspan="2">總點值</th><th rowspan="2">急診總班數</th><th rowspan="2">轉班次</th><th rowspan="2">最長連班</th>
     </tr>
     <tr>
       <th class="sub-th" style="background:#bbdefb;color:#0d47a1">平日H</th><th class="sub-th" style="background:#ffe0b2;color:#bf360c">假日H</th>
@@ -6891,6 +6986,7 @@ function generatePDF(){
       <th class="sub-th" style="background:#ce93d8;color:#4a148c">平日H</th><th class="sub-th" style="background:#ffe0b2;color:#bf360c">假日H</th>
     </tr>
   </thead><tbody>${statsRows}</tbody></table>
+  ${vacancyDetailHTML(vac)}
   ${perfHTML}
   </div>
 
