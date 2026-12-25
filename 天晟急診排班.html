@@ -952,9 +952,21 @@ body.board-mode #np-mobile{padding-bottom:100px;}
         <tr><td>急診總時數</td><td>左邊六個時段總和（ICU／楊天／病房的時數不計入）</td></tr>
         <tr><td>總點值</td><td>依時段與假日加權計算的點數，<strong>已含績效點值（2026 年 10、11 月另含 ICU 點值）</strong>。匯出的醫師時數 CSV 的「點值」欄同樣已含，另有「其中績效點」欄可對帳（10、11 月多一欄「其中ICU點」）。</td></tr>
         <tr><td>急診總班數</td><td>本月急診上班次數：四個主要班別＋「一般加班（中天）」；<strong>ICU／楊天／病房不計入</strong></td></tr>
-        <tr><td>轉班次</td><td>大夜↔白班轉換次數（目標 ≤ 3 次）。<strong>中間隔了 5 天以上完全沒上班的長假就不計</strong>（例：大夜→放 5 天→白班，作息已調回來，不算轉班）</td></tr>
+        <tr><td>轉班次</td><td>大夜↔白班轉換次數（目標 ≤ 3 次）。<strong>大夜下班日之後完整休 3 天以上再上白班，不算轉班</strong>；完整規則見下方「轉班的定義」</td></tr>
         <tr><td>最長連班</td><td>連續上班最多幾天</td></tr>
         <tr><td>📊 當月合計</td><td>所有醫師時數與點值加總（2026 年 10、11 月含 ICU 點值合計）</td></tr>
+      </tbody>
+    </table>
+    <h4>轉班的定義</h4>
+    <p><strong>轉班＝大夜和白班（主白／早班）互換</strong>。同一位醫師上一個班是大夜、下一個班是白班，或上一個班是白班、下一個班是大夜，各算 1 次。每人每月目標 ≤ 3 次。</p>
+    <table class="man-tbl">
+      <thead><tr><th>情況</th><th>怎麼算</th></tr></thead>
+      <tbody>
+        <tr><td>大夜 → 白班</td><td>大夜下班那天不算，之後<strong>完整休 3 天以上</strong>再上白班，<strong>不算轉班</strong>。<br>例：1 號上大夜（2 號早上下班），3、4、5 號休息，6 號上白班 → 不算；5 號就上白班 → 算 1 次</td></tr>
+        <tr><td>白班 → 大夜</td><td>中間<strong>休 5 天以上</strong>再上大夜，不算轉班。<br>例：1 號上白班，2～6 號休息，7 號上大夜 → 不算；6 號就上大夜 → 算 1 次</td></tr>
+        <tr><td>中間上過小夜</td><td>白班 → 小夜 → 大夜、大夜 → 小夜 → 白班，都不算轉班</td></tr>
+        <tr><td>休息期間有加班</td><td>中天、楊天、ICU、病房也算有上班，要從加班隔天重新算：轉白班要空 4 天、轉大夜要空 5 天</td></tr>
+        <tr><td>跨月</td><td>會接著上個月最後一個班算，算在後面那個班的月份</td></tr>
       </tbody>
     </table>
     <p>統計頁下方顯示違規事項（連班超標、時數不足、醫務會議無法出席等）。<strong>休息不足 10 小時</strong>才列違規（自動排班仍以 12 小時排）；同一天兩段班中間只休 2 小時內（例：楊天 12-19、休 1 小時、小夜 20-02）算同一段上班，不算違規。<strong>手動改班若把有預假的醫師排上去，也會列在紅色「違規事項」</strong>（存檔當下也會跳提示）。</p>
@@ -2417,10 +2429,12 @@ function lastSlotBefore(docId, firstDate){
 }
 
 // 轉班＝大夜↔白班（主白/早班）的班別翻轉。**但中間隔了一段長假就不算**（2026-08-25 使用者定義）：
-// 例如大夜之後連放 5 天以上再上白班，作息早就調回來了，不該再計為一次轉班。
-// LONG_BREAK_DAYS=5 → 前後兩次「出勤日」的日期差 > 5（中間至少 5 個整天完全沒班）即視為長假。
+// ・大夜→白班：大夜下班日不算，之後完整休 3 天以上就不算轉班（主任 2026-12-25，原本要空 5 天）。
+//   NIGHT_TO_DAY_BREAK=4 → 中間至少空 4 個日期（下班日＋3 天），例：1 號大夜、6 號白班不算。
+// ・白班→大夜：LONG_BREAK_DAYS=5 → 中間至少空 5 個日期。
+// 改這裡要一起改使用說明「轉班的定義」與 急診排班系統操作說明書.html。
 // 出勤日含手動指定的額外班次(楊天/ICU/病房)——那天人有來，長假就被打斷。
-const LONG_BREAK_DAYS=5;
+const LONG_BREAK_DAYS=5, NIGHT_TO_DAY_BREAK=4;
 function _dayGap(fromDate,toDate){
   const p=x=>{const[y,m,d]=x.split('-').map(Number);return Date.UTC(y,m-1,d);};
   return Math.round((p(toDate)-p(fromDate))/86400000);
@@ -2430,7 +2444,7 @@ function isTurnover(prevSlot,prevWorkDate,curSlot,curDate){
   const flip=(prevSlot==='大夜'&&(curSlot==='主白'||curSlot==='早班'))||
              ((prevSlot==='主白'||prevSlot==='早班')&&curSlot==='大夜');
   if(!flip) return false;
-  if(prevWorkDate&&curDate&&_dayGap(prevWorkDate,curDate)>LONG_BREAK_DAYS) return false; // 長假隔開 → 不算
+  if(prevWorkDate&&curDate&&_dayGap(prevWorkDate,curDate)>(prevSlot==='大夜'?NIGHT_TO_DAY_BREAK:LONG_BREAK_DAYS)) return false; // 長假隔開 → 不算
   return true;
 }
 
@@ -5466,7 +5480,7 @@ function renderStats(){
         _addZone(s,sh,eh,dateStr);
         s.pts+=calcSlotPoints(slot,sp,dateStr);
       }
-      // 轉班: 大夜→白班 或 白班→大夜（中間放 5 天以上長假者不計）
+      // 轉班: 大夜→白班 或 白班→大夜（中間休息夠久者不計，見 isTurnover）
       if(isTurnover(s.lastSlot,s.lastWork,slot,dateStr)) s.shifts++;
       s.lastSlot=slot; s.lastWork=dateStr;
     }
