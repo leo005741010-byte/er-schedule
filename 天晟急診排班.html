@@ -947,7 +947,7 @@ body.board-mode #np-mobile{padding-bottom:100px;}
         <tr><td>16-02 平/假</td><td>16:00–02:00 時段的平日/假日時數</td></tr>
         <tr><td>02-08 平/假</td><td>02:00–08:00 時段的平日/假日時數</td></tr>
         <tr><td>ICU點值</td><td><strong>只有 2026 年 10、11 月</strong>：額外班次類型選「ICU」者每班固定 2 點，本欄為當月 ICU 點數小計。<strong>12 月起沒有 ICU 班</strong>，不再加點，統計報表、匯出與醫師時數 CSV 都不再有這欄</td></tr>
-        <tr><td>空班補償</td><td><strong>2027 年 1 月起</strong>：班表有空班或時段沒補滿時，該時段點值由當時在急診上班的醫師（含中天）<b>逐小時平分</b>（例：08-20 空班，同時有 08-20 與中天 10-22 → 08-10 一人全拿、10-20 兩人對分）。不計時數與班數，已含在總點值</td></tr>
+        <tr><td>空班補償</td><td><strong>2027 年 1 月起</strong>：班表有空班或時段沒補滿時，該時段點值由當時在急診上班的醫師（含中天）<b>逐小時平分</b>（例：08-20 空班，同時有 08-20 與中天 10-22 → 08-10 一人全拿、10-20 兩人對分）；已有人延長上班補到的時段不算（例：中天 10-22 空班，有人上 08-22 → 只算 10-20）。不計時數與班數，已含在總點值</td></tr>
         <tr><td>績效點值</td><td>按統計報表上方「🏆 績效點值」自訂的當月績效加點（人工輸入，<strong>每月各自獨立</strong>），不計時數與班數</td></tr>
         <tr><td>急診總時數</td><td>左邊六個時段總和（ICU／楊天／病房的時數不計入）</td></tr>
         <tr><td>總點值</td><td>依時段與假日加權計算的點數，<strong>已含績效點值（2026 年 10、11 月另含 ICU 點值）</strong>。匯出的醫師時數 CSV 的「點值」欄同樣已含，另有「其中績效點」欄可對帳（10、11 月多一欄「其中ICU點」）。</td></tr>
@@ -1709,6 +1709,7 @@ function calcSlotPoints(slot, split, startDate){
 // ===== 空班點值平分（主任 2026-12-25）=====
 // 班表有空班、或某時段沒人補滿時，那幾個小時的點值「丟出來」，由同一小時在急診上班的醫師平分。
 // ・空班＝主白/早班/小夜/大夜沒排人，或中天加班空格；時段照該格時間（自訂時間優先）。
+//   其中已有四班醫師延長上班補到的小時不算（例：中天空班 10-22，有人上 08-22 → 只算 10-20）。
 // ・沒補滿＝有排人但時間改短，使該小時人數低於原定班表（主白＋早班＋小夜＋大夜的標準時段）又沒有別班或中天補上。
 // ・逐小時平分：例 08-20 空班，同時有 08-20 與中天 10-22 → 08-10 一人全拿、10-20 兩人對分。
 // ・上班的人含中天；楊天/ICU/病房不在急診，不分。只加點值，不加時數與班數。
@@ -1756,10 +1757,19 @@ function vacancyPoints(y,m){
       for(const id of on) share[id]=(share[id]||0)+p/on.length;
     };
     const hh=h=>String(h%24).padStart(2,'0');
-    for(const v of own) if(!v.docId){
-      for(let h=v.s;h<v.e;h++) give(h,1);
-      labels.push(`${v.name} ${hh(v.s)}-${hh(v.e)} 空班`);
-    }
+    // 有人延長上班已補到的小時不算空班（主任 2026-12-25：陳 08-22 → 中天空班 10-22 只算 10-20）
+    // cover(h)＝該小時實際在班的四班醫師，比這些人原本標準時段多出來的人數；先抵中天空格，再抵四班空格
+    const ownF=own.filter(x=>x.docId&&x.name!=='中天'), stdF=ownF.map(x=>slotRange(x.name,sp));
+    const cover=h=>Math.max(0,ownF.filter(x=>at(x,h)).length-stdF.filter(r=>at(r,h)).length);
+    const emp=own.filter(x=>!x.docId);
+    emp.forEach((v,i)=>{
+      let a=null;
+      for(let h=v.s;h<=v.e;h++){
+        const open=h<v.e&&emp.slice(i+1).filter(x=>at(x,h)).length>=cover(h);
+        if(open){ give(h,1); if(a===null) a=h; }
+        else if(a!==null){ labels.push(`${v.name} ${hh(a)}-${hh(h)} 空班`); a=null; }
+      }
+    });
     let gs=null;
     for(let h=8;h<=32;h++){
       const n=h<32?std.filter(r=>at(r,h)).length-segs.filter(x=>at(x,h)).length:0;
