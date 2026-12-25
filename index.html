@@ -722,7 +722,7 @@ body.board-mode #np-mobile{padding-bottom:100px;}
             <th colspan="2" style="background:#00695c">16:00–02:00</th>
             <th colspan="2" style="background:#4527a0">02:00–08:00</th>
             <th rowspan="2" id="stats-icu-th" style="background:#00838f">ICU點值</th>
-            <th rowspan="2" id="stats-vac-th" style="background:#b45309">空班點值</th>
+            <th rowspan="2" id="stats-vac-th" style="background:#b45309">空班補償</th>
             <th rowspan="2" style="background:#6a1b9a">績效點值</th>
             <th rowspan="2">急診總時數</th>
             <th rowspan="2">總點值</th>
@@ -749,7 +749,7 @@ body.board-mode #np-mobile{padding-bottom:100px;}
       <strong style="color:#1a4a7a">點值說明（每小時）：</strong>
       08-16 平日 <b>1</b> ／ 假日 <b>1.2</b>　｜　16-02 平日 <b>1.2</b> ／ 假日 <b>1.4</b>　｜　02-08 平日 <b>1.6</b> ／ 假日 <b>1.8</b>
       <div id="stats-icu-note" style="margin-top:4px;color:#00838f"><strong>ICU 加點：</strong>2026 年 10、11 月，額外班次類型選「ICU」者每班固定 <b>2 點</b>，列在「ICU點值」欄；ICU 時數不計入「急診總時數」，但點值<b>已含</b>在「總點值」內（匯出的醫師時數 CSV 亦同）。</div>
-      <div id="stats-vac-note" style="margin-top:4px;color:#b45309"><strong>空班點值：</strong>2027 年 1 月起，班表有空班或時段沒補滿時，該時段點值由當時在急診上班的醫師（含中天）<b>逐小時平分</b>，列在「空班點值」欄；不計時數與班數，但<b>已含</b>在「總點值」內。</div>
+      <div id="stats-vac-note" style="margin-top:4px;color:#b45309"><strong>空班補償：</strong>2027 年 1 月起，班表有空班或時段沒補滿時，該時段點值由當時在急診上班的醫師（含中天）<b>逐小時平分</b>，列在「空班補償」欄；不計時數與班數，但<b>已含</b>在「總點值」內。</div>
       <div style="margin-top:4px;color:#6a1b9a"><strong>績效加點：</strong>按上方「🏆 績效點值」自訂當月績效項目與點值、勾選達成的專任醫師，小計列在「績效點值」欄；<b>每月各自獨立</b>，不計時數與班數，但點值<b>已含</b>在「總點值」內（匯出的醫師時數 CSV 亦同）。</div>
     </div>
     <div id="stats-vac"></div>
@@ -995,7 +995,7 @@ body.board-mode #np-mobile{padding-bottom:100px;}
         <tr><td>16-02 平/假</td><td>16:00–02:00 時段的平日/假日時數</td></tr>
         <tr><td>02-08 平/假</td><td>02:00–08:00 時段的平日/假日時數</td></tr>
         <tr><td>ICU點值</td><td><strong>只有 2026 年 10、11 月</strong>：額外班次類型選「ICU」者每班固定 2 點，本欄為當月 ICU 點數小計。<strong>12 月起沒有 ICU 班</strong>，不再加點，統計報表、匯出與醫師時數 CSV 都不再有這欄</td></tr>
-        <tr><td>空班點值</td><td><strong>2027 年 1 月起</strong>：班表有空班或時段沒補滿時，該時段點值由當時在急診上班的醫師（含中天）<b>逐小時平分</b>（例：08-20 空班，同時有 08-20 與中天 10-22 → 08-10 一人全拿、10-20 兩人對分）。不計時數與班數，已含在總點值</td></tr>
+        <tr><td>空班補償</td><td><strong>2027 年 1 月起</strong>：班表有空班或時段沒補滿時，該時段點值由當時在急診上班的醫師（含中天）<b>逐小時平分</b>（例：08-20 空班，同時有 08-20 與中天 10-22 → 08-10 一人全拿、10-20 兩人對分）。不計時數與班數，已含在總點值</td></tr>
         <tr><td>績效點值</td><td>按統計報表上方「🏆 績效點值」自訂的當月績效加點（人工輸入，<strong>每月各自獨立</strong>），不計時數與班數</td></tr>
         <tr><td>急診總時數</td><td>左邊六個時段總和（ICU／楊天／病房的時數不計入）</td></tr>
         <tr><td>總點值</td><td>依時段與假日加權計算的點數，<strong>已含績效點值（2026 年 10、11 月另含 ICU 點值）</strong>。匯出的醫師時數 CSV 的「點值」欄同樣已含，另有「其中績效點」欄可對帳（10、11 月多一欄「其中ICU點」）。</td></tr>
@@ -1830,7 +1830,7 @@ function vacancyDetailHTML(r){
   if(!r.days.length) return '';
   const f=x=>(Math.round(x*100)/100);
   return `<div style="margin-top:8px;border:1px solid #ffcc80;border-radius:6px;padding:8px 12px;font-size:12px;color:#8a4b00">
-    <strong>🕳 空班點值明細（由當時上班的醫師逐小時平分，已計入總點值）</strong>${r.days.map(x=>
+    <strong>🕳 空班補償明細（由當時上班的醫師逐小時平分，已計入總點值）</strong>${r.days.map(x=>
       `<div style="margin-top:3px">・${x.date.slice(5).replace('-','/')} ${x.label}，共 ${f(x.pts)} 點：${
         Object.keys(x.share).map(id=>`${_escHtml(getDocName(id))} ${f(x.share[id])}`).join('、')||'無人可分'}${x.left>0?`（未分出 ${f(x.left)}）`:''}</div>`).join('')}</div>`;
 }
@@ -5747,18 +5747,22 @@ function renderStats(){
     const s=st[doc.id];
     const totalH=s.w816+s.h816+s.w1602+s.h1602+s.w028+s.h028;
     if(_docRetired(doc)&&!totalH&&!s.cnt&&!s.icuPts&&!s.perfPts&&!s.vacPts) return '';   // 已不來的醫師：當月沒班就不列
-    const ex=[s.vacPts?`<span style="color:#b45309">空班 ${s.vacPts.toFixed(1)}</span>`:'', showIcu&&s.icuPts?`<span style="color:#00838f">ICU ${s.icuPts}</span>`:'', s.perfPts?`<span style="color:#6a1b9a">績效 ${Math.round(s.perfPts*10)/10}</span>`:''].filter(Boolean).join('　');
+    // 該醫師下方列「空班補償」點值與日期（主任 2026-12-25）
+    const vacDays=s.vacPts?vac.days.filter(x=>x.share[doc.id]).map(x=>`${+x.date.slice(5,7)}/${+x.date.slice(8)}`).join('、'):'';
+    const vacLine=s.vacPts?`空班補償 <b>+${s.vacPts.toFixed(1)}</b> 點（${vacDays}）`:'';
+    const ex=[showIcu&&s.icuPts?`<span style="color:#00838f">ICU ${s.icuPts}</span>`:'', s.perfPts?`<span style="color:#6a1b9a">績效 ${Math.round(s.perfPts*10)/10}</span>`:''].filter(Boolean).join('　');
     mCards.push(`<div class="sm-card">
       <div class="sm-top"><span class="sm-name"><span class="color-dot" style="background:${doc.color}"></span>${doc.name}</span>
         <span class="sm-sum"><b>${totalH}</b>h　<b>${s.pts.toFixed(1)}</b>點</span></div>
       ${smGrid(s.w816,s.h816,s.w1602,s.h1602,s.w028,s.h028)}
       <div class="sm-foot"><span>班 <b>${s.cnt}</b></span><span>轉班 <b>${s.shifts}</b></span><span>連班 <b>${s.consecMax}</b>天</span></div>
+      ${vacLine?`<div class="sm-extra" style="color:#b45309">${vacLine}</div>`:''}
       ${ex?`<div class="sm-extra">${ex}</div>`:''}
     </div>`);
     totW816+=s.w816; totH816+=s.h816; totW1602+=s.w1602; totH1602+=s.h1602;
     totW028+=s.w028; totH028+=s.h028; totPts+=s.pts; totIcuPts+=s.icuPts; totPerfPts+=s.perfPts; totVacPts+=s.vacPts;
     return `<tr>
-      <td style="text-align:left;white-space:nowrap"><span class="color-dot" style="background:${doc.color};vertical-align:middle;margin-right:4px"></span>${doc.name}</td>
+      <td style="text-align:left;white-space:nowrap"><span class="color-dot" style="background:${doc.color};vertical-align:middle;margin-right:4px"></span>${doc.name}${vacLine?`<div style="font-size:11px;color:#b45309;white-space:normal;max-width:170px">${vacLine}</div>`:''}</td>
       <td style="${WD}">${s.w816||'-'}</td><td style="${HD}">${s.h816||'-'}</td>
       <td style="${WD}">${s.w1602||'-'}</td><td style="${HD}">${s.h1602||'-'}</td>
       <td style="${WD}">${s.w028||'-'}</td><td style="${HD}">${s.h028||'-'}</td>
@@ -5792,7 +5796,7 @@ function renderStats(){
       <div class="sm-top"><span class="sm-name">📊 合計</span>
         <span class="sm-sum"><b>${totH}</b>h　<b>${totPts.toFixed(1)}</b>點</span></div>
       ${smGrid(totW816,totH816,totW1602,totH1602,totW028,totH028)}
-      ${(showIcu&&totIcuPts)||totPerfPts||totVacPts?`<div class="sm-extra">${totVacPts?`<span style="color:#b45309">空班 ${totVacPts.toFixed(1)}</span>　`:''}${showIcu&&totIcuPts?`<span style="color:#00838f">ICU ${totIcuPts}</span>　`:''}${totPerfPts?`<span style="color:#6a1b9a">績效 ${Math.round(totPerfPts*10)/10}</span>`:''}</div>`:''}
+      ${(showIcu&&totIcuPts)||totPerfPts||totVacPts?`<div class="sm-extra">${totVacPts?`<span style="color:#b45309">空班補償 ${totVacPts.toFixed(1)}</span>　`:''}${showIcu&&totIcuPts?`<span style="color:#00838f">ICU ${totIcuPts}</span>　`:''}${totPerfPts?`<span style="color:#6a1b9a">績效 ${Math.round(totPerfPts*10)/10}</span>`:''}</div>`:''}
     </div>`; }
 
   const fullDocs=state.doctors.filter(d=>d.type==='full');
@@ -7234,7 +7238,7 @@ function generatePDF(){
       <th colspan="2" style="background:#1565c0">08:00–16:00</th>
       <th colspan="2" style="background:#00695c">16:00–02:00</th>
       <th colspan="2" style="background:#4527a0">02:00–08:00</th>
-      ${showIcu?'<th rowspan="2">ICU點值</th>':''}${showVac?'<th rowspan="2">空班點值</th>':''}<th rowspan="2">績效點值</th><th rowspan="2">急診總時數</th><th rowspan="2">總點值</th><th rowspan="2">急診總班數</th><th rowspan="2">轉班次</th><th rowspan="2">最長連班</th>
+      ${showIcu?'<th rowspan="2">ICU點值</th>':''}${showVac?'<th rowspan="2">空班補償</th>':''}<th rowspan="2">績效點值</th><th rowspan="2">急診總時數</th><th rowspan="2">總點值</th><th rowspan="2">急診總班數</th><th rowspan="2">轉班次</th><th rowspan="2">最長連班</th>
     </tr>
     <tr>
       <th class="sub-th" style="background:#bbdefb;color:#0d47a1">平日H</th><th class="sub-th" style="background:#ffe0b2;color:#bf360c">假日H</th>
