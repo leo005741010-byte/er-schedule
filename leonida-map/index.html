@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>橘岸隨行地圖</title>
-<meta name="claude:search" content="給 GTA 6 玩家用的非官方中文地點示意圖。可以縮放拖曳地圖、搜尋、依類別和郡篩選，標記去過與收藏、寫筆記、加自訂圖釘，並記錄收集進度。畫面是青綠色海面、暖色陸地，手機上有可拉起的地點清單。也可稱為 Leonida、Vice City 地圖或攻略地圖。">
+<meta name="claude:search" content="給 GTA 6 玩家用的非官方中文地點示意圖，底圖有街廓、建築、地形和道路。可以縮放拖曳地圖、搜尋、依類別和郡篩選，標記去過與收藏、寫筆記、加自訂圖釘，並記錄收集進度。可切換彩色、空拍風和夜間三種樣式，手機上有可拉起的地點清單。也可稱為 Leonida、Vice City 地圖或攻略地圖。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b6b73">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,7 +15,7 @@
 :root{color-scheme:light dark;
 --sea:light-dark(#0b7a80,#06363c);--sea2:light-dark(#2a9296,#0b464c);--bg:light-dark(#fffdf6,#10272a);--ink:light-dark(#12302f,#f2ede0);--soft:light-dark(#50686a,#a9bfbd);--line:light-dark(#dcd8c8,#28474a);--field:light-dark(#efecdf,#1b383b);
 --act:light-dark(#d2401f,#ff8a5f);--onact:light-dark(#fff,#2b0d04);
---lummox:light-dark(#b9cf9a,#395a3c);--kelly:light-dark(#f3d69a,#6b5632);--leonard:light-dark(#f0bd8f,#74492f);--dale:light-dark(#f7e9c8,#5b5a72);--mariana:light-dark(#cfdca4,#4a5f3a);--road:light-dark(#fff,#b9a985);--edge:light-dark(#8a7a52,#1b2b22);--maptext:light-dark(#2a3a30,#fbf3dc);--halo:light-dark(#fff9e6,#14282a)}
+--maptext:#1d2b2a;--halo:#fffdf2}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -24,9 +24,11 @@ button,input,textarea,select{font:inherit;color:inherit}
 button{min-height:44px;border:0;border-radius:10px;background:var(--field);padding:0 14px;cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--act);outline-offset:2px}
 [aria-pressed=true],.main{background:var(--act);color:var(--onact)}
+#base{position:fixed;inset:0;width:100%;height:100%}#load{position:fixed;left:0;right:0;top:30%;text-align:center;color:#fff;font-weight:700;margin:auto}
+.en{color:var(--soft);margin:-2px 0 6px}
 #map{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 #map text{font-weight:700;fill:var(--maptext);stroke:var(--halo);stroke-width:3.5px;paint-order:stroke;stroke-linejoin:round;text-anchor:middle;pointer-events:none}
-#map .water{fill:#e2fbf6;stroke:none;font-style:italic;font-weight:500}
+#map .water{fill:#fff;stroke:#1b5a72;stroke-width:2.5px;font-style:italic;font-weight:500}
 .pin{cursor:pointer}
 #tools{position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));display:grid;gap:8px}
 #tools button{width:48px;height:48px;padding:0;background:var(--bg);display:grid;place-items:center;box-shadow:0 2px 0 #0003}
@@ -71,12 +73,14 @@ textarea{min-height:84px;resize:vertical}
 </style>
 </head>
 <body>
-<svg id="map" role="img" aria-label="Leonida 示意地圖，所有地點也列在下方清單"><g id="world"></g><g id="pins"></g></svg>
+<canvas id="base" aria-hidden="true"></canvas><p id="load" role="status">正在繪製地圖…</p>
+<svg id="map" role="img" aria-label="Leonida 示意地圖，所有地點也列在下方清單"><g id="pins"></g></svg>
 <p id="tip" role="status" hidden>點一下地圖，放下自訂圖釘</p>
 <div id="tools">
 <button id="zin" aria-label="放大"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 <button id="zout" aria-label="縮小"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
 <button id="fit" aria-label="看全圖"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+<button id="sty" aria-label="切換地圖樣式"><svg viewBox="0 0 24 24" stroke-linejoin="round"><path d="M12 4 3 9l9 5 9-5zM3 14l9 5 9-5"/></svg></button>
 <button id="add" aria-label="新增自訂圖釘" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11M12 7v6M9 10h6"/></svg></button>
 </div>
 <section id="sheet" data-s="1" aria-label="地點面板">
@@ -86,6 +90,8 @@ textarea{min-height:84px;resize:vertical}
 <div id="body"></div>
 </section>
 <script src="data.js"></script>
+<script src="zh.js"></script>
+<script src="map.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
